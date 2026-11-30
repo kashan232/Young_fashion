@@ -98,11 +98,11 @@ class BalanceService
             ];
         }
 
+        $openingBalance = $this->getCustomerBalanceBeforeDate($customerId, $startDate);
+
         // 1. Primary: Use CustomerLedger table records if available (primary source for POS & khata)
         $hasCustomerLedger = CustomerLedger::where('customer_id', $customerId)->exists();
         if ($hasCustomerLedger) {
-            $openingBalance = $this->getCustomerBalanceBeforeDate($customerId, $startDate);
-
             $ledgerRecords = CustomerLedger::where('customer_id', $customerId)
                 ->whereBetween('created_at', [$startDate . ' 00:00:00', $endDate . ' 23:59:59'])
                 ->orderBy('id', 'asc')
@@ -142,6 +142,13 @@ class BalanceService
                     'closing_balance' => $closingBalance,
                     'transactions' => $transactions,
                 ];
+            } else {
+                return [
+                    'customer' => $customer,
+                    'opening_balance' => $openingBalance,
+                    'closing_balance' => $openingBalance,
+                    'transactions' => collect([]),
+                ];
             }
         }
 
@@ -151,7 +158,6 @@ class BalanceService
             ->exists();
 
         if ($hasJournal) {
-            $openingBalance = $this->getCustomerBalanceBeforeDate($customerId, $startDate);
             $entries = JournalEntry::where('party_type', Customer::class)
                 ->where('party_id', $customerId)
                 ->whereBetween('entry_date', [$startDate, $endDate])
@@ -183,42 +189,6 @@ class BalanceService
             ];
         }
 
-        if ($ledgerRecords->isNotEmpty()) {
-            $runningBalance = $openingBalance;
-            $transactions = $ledgerRecords->map(function ($record) use (&$runningBalance) {
-                $diff = (float) $record->closing_balance - (float) $record->previous_balance;
-                $debit = $diff > 0 ? $diff : 0;
-                $credit = $diff < 0 ? abs($diff) : 0;
-
-                // Handle initial opening balance record if closing equals opening
-                if ($diff == 0 && (float) $record->opening_balance > 0) {
-                    $debit = (float) $record->opening_balance;
-                }
-
-                $runningBalance = (float) $record->closing_balance;
-
-                return [
-                    'id' => $record->id,
-                    'date' => $record->created_at->format('Y-m-d'),
-                    'description' => $record->description ?? 'Transaction',
-                    'debit' => $debit,
-                    'credit' => $credit,
-                    'balance' => $runningBalance,
-                    'source_type' => 'CustomerLedger',
-                    'source_id' => $record->id,
-                ];
-            });
-
-            $closingBalance = (float) $ledgerRecords->last()->closing_balance;
-
-            return [
-                'customer' => $customer,
-                'opening_balance' => $openingBalance,
-                'closing_balance' => $closingBalance,
-                'transactions' => $transactions,
-            ];
-        }
-
         // 3. Fallback: Direct Sales + Customer Payments
         $runningBalance = $openingBalance;
         $items = collect([]);
@@ -227,25 +197,27 @@ class BalanceService
         $sales = DB::table('sales')
             ->where('customer_id', $customerId)
             ->where('sale_status', 'posted')
-            ->whereBetween('sale_date', [$startDate, $endDate])
-            ->select('id', 'invoice_no', 'net_amount', 'paid_amount', 'sale_date')
+            ->whereBetween('created_at', [$startDate . ' 00:00:00', $endDate . ' 23:59:59'])
+            ->select('id', 'invoice_no', 'total_net', 'cash', 'card', 'created_at')
             ->get();
 
         foreach ($sales as $s) {
+            $sDate = \Carbon\Carbon::parse($s->created_at)->format('Y-m-d');
             $items->push((object)[
-                'date' => $s->sale_date,
+                'date' => $sDate,
                 'description' => "Sale Invoice #{$s->invoice_no}",
-                'debit' => (float) $s->net_amount,
+                'debit' => (float) $s->total_net,
                 'credit' => 0,
-                'sort_date' => $s->sale_date,
+                'sort_date' => $sDate,
             ]);
-            if ((float)$s->paid_amount > 0) {
+            $paid = (float)$s->cash + (float)$s->card;
+            if ($paid > 0) {
                 $items->push((object)[
-                    'date' => $s->sale_date,
+                    'date' => $sDate,
                     'description' => "Payment received on Invoice #{$s->invoice_no}",
                     'debit' => 0,
-                    'credit' => (float) $s->paid_amount,
-                    'sort_date' => $s->sale_date,
+                    'credit' => $paid,
+                    'sort_date' => $sDate,
                 ]);
             }
         }

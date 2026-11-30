@@ -154,29 +154,37 @@
     }
     
     .product-card-title {
-        font-size: 11.5px;
-        font-weight: 700;
-        color: #1f2937;
+        font-size: 15px;
+        font-weight: 800;
+        color: #0f172a;
         margin-bottom: 4px;
-        line-height: 1.2;
+        line-height: 1.25;
         display: -webkit-box;
         -webkit-line-clamp: 2;
         -webkit-box-orient: vertical;
         overflow: hidden;
-        height: 30px;
+        min-height: 38px;
+        letter-spacing: -0.2px;
     }
     
     .product-card-variants-badge {
-        font-size: 9.5px;
+        font-size: 10px;
         font-weight: 700;
         color: #4f46e5;
         background-color: #eeebff;
-        padding: 1px 6px;
-        border-radius: 99px;
+        border: 1px solid #e0e7ff;
+        padding: 2px 7px;
+        border-radius: 6px;
         align-self: flex-start;
         margin-bottom: 4px;
         text-transform: uppercase;
         letter-spacing: 0.3px;
+        line-height: 1.3;
+        display: -webkit-box;
+        -webkit-line-clamp: 2;
+        -webkit-box-orient: vertical;
+        overflow: hidden;
+        max-width: 100%;
     }
     
     .product-card-footer {
@@ -807,12 +815,19 @@
                                 </div>
                                 <div class="product-card-body">
                                     <div class="product-card-title">{{ $product['name'] }}</div>
-                                    @if ($hasVariants)
-                                        <div class="product-card-variants-badge">
+                                    @if (!empty($product['colors']))
+                                        @php
+                                            $colorsStr = implode(', ', $product['colors']);
+                                        @endphp
+                                        <div class="product-card-variants-badge" title="Colors: {{ $colorsStr }}">
+                                            <i class="fas fa-palette me-1" style="font-size: 9px; opacity: 0.85;"></i>{{ $colorsStr }}
+                                        </div>
+                                    @elseif ($hasVariants)
+                                        <div class="product-card-variants-badge" title="{{ count($product['variants']) }} Variants">
                                             {{ count($product['variants']) }} Variants
                                         </div>
                                     @else
-                                        <div style="height: 24px;"></div>
+                                        <div style="height: 22px;"></div>
                                     @endif
                                     <div class="product-card-footer align-items-end">
                                         <div>
@@ -1025,11 +1040,11 @@
                     <table class="table table-hover align-middle mb-0">
                         <thead class="table-light">
                             <tr>
-                                <th class="ps-3" style="font-size: 12px;">Variant Size / Color</th>
-                                <th class="text-center" style="font-size: 12px;">Stock</th>
-                                <th class="text-end" style="font-size: 12px;">Price</th>
-                                <th class="text-center" style="width: 140px; font-size: 12px;">Quantity</th>
-                                <th class="text-center" style="width: 120px; font-size: 12px;">Action</th>
+                                <th class="ps-3 fw-bold" style="font-size: 13.5px;">Variant Size / Color</th>
+                                <th class="text-center fw-bold" style="font-size: 13.5px;">Stock</th>
+                                <th class="text-end fw-bold" style="font-size: 13.5px;">Price</th>
+                                <th class="text-center fw-bold" style="width: 140px; font-size: 13.5px;">Quantity</th>
+                                <th class="text-center fw-bold" style="width: 120px; font-size: 13.5px;">Action</th>
                             </tr>
                         </thead>
                         <tbody id="variantsModalList">
@@ -1588,9 +1603,9 @@
                             data-size-mode="${sizeMode}"
                             data-pieces-per-box="${piecesPerBox}"
                             data-variant-data="${v.variant_data}">
-                            <td class="ps-3 fw-bold" style="font-size: 13px;">${desc}</td>
+                            <td class="ps-3 fw-bold text-dark" style="font-size: 17px; letter-spacing: 0.3px;">${desc}</td>
                             <td class="text-center">
-                                <span class="badge ${isOut ? 'bg-danger' : 'bg-success'}" style="font-size: 11px;">
+                                <span class="badge ${isOut ? 'bg-danger' : 'bg-success'} px-3 py-2 fw-bold shadow-sm" style="font-size: 15px; min-width: 44px; display: inline-block;">
                                     ${v.stock}
                                 </span>
                             </td>

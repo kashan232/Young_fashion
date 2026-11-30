@@ -70,7 +70,7 @@ class StockAdjustmentController extends Controller
         $permittedWarehouses = $this->getPermittedWarehouses();
         $permittedWarehouseIds = $permittedWarehouses->pluck('id')->toArray();
 
-        $query = StockAdjustment::with(['user', 'warehouse', 'product'])
+        $query = StockAdjustment::with(['user', 'warehouse', 'product.brand', 'product.category_relation', 'product.unit'])
             ->whereIn('warehouse_id', $permittedWarehouseIds);
 
         if ($request->filled('warehouse_id')) {
@@ -101,6 +101,53 @@ class StockAdjustmentController extends Controller
 
         $adjustments = $query->latest()->paginate(20)->appends($request->query());
 
+        foreach ($adjustments as $adj) {
+            $vDetails = [
+                'has_variant' => false,
+                'name'        => '-',
+                'size'        => '-',
+                'color'       => '-',
+                'barcode'     => '-',
+            ];
+
+            if ($adj->variant_name || $adj->variant_key) {
+                $vDetails['has_variant'] = true;
+                $vDetails['name'] = $adj->variant_name ?: '-';
+
+                $product = $adj->product;
+                $matched = null;
+                if ($product && $product->color) {
+                    $variants = is_string($product->color) ? json_decode($product->color, true) : $product->color;
+                    if (is_array($variants)) {
+                        foreach ($variants as $v) {
+                            if (($adj->variant_key && ($v['variant_key'] ?? '') === $adj->variant_key)
+                                || ($adj->variant_name && ($v['name'] ?? '') === $adj->variant_name)
+                                || ($adj->variant_name && isset($v['name']) && strpos($adj->variant_name, $v['name']) !== false)) {
+                                $matched = $v;
+                                break;
+                            }
+                        }
+                    }
+                }
+
+                if ($matched) {
+                    $vDetails['size']    = $matched['size'] ?? '-';
+                    $vDetails['color']   = $matched['color'] ?? '-';
+                    $vDetails['barcode'] = $matched['barcode'] ?? '-';
+                } else {
+                    $parts = explode('|', $adj->variant_key ?? '');
+                    if (count($parts) >= 3) {
+                        $vDetails['size']  = $parts[1];
+                        $vDetails['color'] = $parts[2];
+                    } else {
+                        if (preg_match('/Size:\s*([^,\)]+)/i', $adj->variant_name, $m)) $vDetails['size'] = trim($m[1]);
+                        if (preg_match('/Color:\s*([^,\)]+)/i', $adj->variant_name, $m)) $vDetails['color'] = trim($m[1]);
+                    }
+                }
+            }
+            $adj->extracted_variant = $vDetails;
+        }
+
         // Summary Stats
         $totalAdjustments = StockAdjustment::whereIn('warehouse_id', $permittedWarehouseIds)->count();
         $totalAdded       = StockAdjustment::whereIn('warehouse_id', $permittedWarehouseIds)->where('type', 'add')->sum('qty');
@@ -120,6 +167,67 @@ class StockAdjustmentController extends Controller
             'thisMonthCount'    => $thisMonthCount,
             'warehouses'        => $permittedWarehouses,
             'products'          => $products,
+        ]);
+    }
+
+    /**
+     * View Single Adjustment Details (JSON or Show)
+     */
+    public function show($id)
+    {
+        $this->checkPermission();
+
+        $adjustment = StockAdjustment::with(['user', 'warehouse', 'product.brand', 'product.category_relation', 'product.unit'])->findOrFail($id);
+
+        $vDetails = [
+            'has_variant' => false,
+            'name'        => '-',
+            'size'        => '-',
+            'color'       => '-',
+            'barcode'     => '-',
+        ];
+
+        if ($adjustment->variant_name || $adjustment->variant_key) {
+            $vDetails['has_variant'] = true;
+            $vDetails['name'] = $adjustment->variant_name ?: '-';
+
+            $product = $adjustment->product;
+            $matched = null;
+            if ($product && $product->color) {
+                $variants = is_string($product->color) ? json_decode($product->color, true) : $product->color;
+                if (is_array($variants)) {
+                    foreach ($variants as $v) {
+                        if (($adjustment->variant_key && ($v['variant_key'] ?? '') === $adjustment->variant_key)
+                            || ($adjustment->variant_name && ($v['name'] ?? '') === $adjustment->variant_name)
+                            || ($adjustment->variant_name && isset($v['name']) && strpos($adjustment->variant_name, $v['name']) !== false)) {
+                            $matched = $v;
+                            break;
+                        }
+                    }
+                }
+            }
+
+            if ($matched) {
+                $vDetails['size']    = $matched['size'] ?? '-';
+                $vDetails['color']   = $matched['color'] ?? '-';
+                $vDetails['barcode'] = $matched['barcode'] ?? '-';
+            } else {
+                $parts = explode('|', $adjustment->variant_key ?? '');
+                if (count($parts) >= 3) {
+                    $vDetails['size']  = $parts[1];
+                    $vDetails['color'] = $parts[2];
+                } else {
+                    if (preg_match('/Size:\s*([^,\)]+)/i', $adjustment->variant_name, $m)) $vDetails['size'] = trim($m[1]);
+                    if (preg_match('/Color:\s*([^,\)]+)/i', $adjustment->variant_name, $m)) $vDetails['color'] = trim($m[1]);
+                }
+            }
+        }
+
+        return response()->json([
+            'success'          => true,
+            'adjustment'       => $adjustment,
+            'extracted_variant'=> $vDetails,
+            'formatted_date'   => $adjustment->created_at ? $adjustment->created_at->format('d M Y, h:i A') : '-',
         ]);
     }
 

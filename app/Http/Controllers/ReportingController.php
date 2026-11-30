@@ -6,28 +6,91 @@ use App\Models\Product;
 use App\Models\Category;
 use App\Models\Warehouse;
 use App\Models\Unit;
+use App\Models\Brand;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 
 class ReportingController extends Controller
 {
-    public function onhand()
+    public function onhand(Request $request)
     {
-        $rows = Product::leftJoin('v_stock_onhand as soh', 'soh.product_id', '=', 'products.id')
-            ->leftJoin('brands', 'brands.id', '=', 'products.brand_id')
+        $warehouseId = $request->warehouse_id;
+        $warehouses = Warehouse::orderBy('warehouse_name')->get();
+        $categories = Category::orderBy('name')->get();
+        $brands = Brand::orderBy('name')->get();
+
+        $query = Product::leftJoin('brands', 'brands.id', '=', 'products.brand_id')
             ->leftJoin('units', 'units.id', '=', 'products.unit_id')
-            ->selectRaw('
+            ->leftJoin('categories', 'categories.id', '=', 'products.category_id');
+
+        if ($warehouseId && $warehouseId !== 'all') {
+            $query->leftJoin('warehouse_stocks as ws', function ($join) use ($warehouseId) {
+                $join->on('ws.product_id', '=', 'products.id')
+                    ->where('ws.warehouse_id', '=', $warehouseId);
+            });
+        } else {
+            $query->leftJoin('warehouse_stocks as ws', 'ws.product_id', '=', 'products.id');
+        }
+
+        $products = $query->selectRaw('
                 products.id,
                 products.item_code,
                 products.item_name,
+                products.category_id,
+                products.brand_id,
+                products.color,
+                products.alert_quantity,
+                COALESCE(categories.name, "") as category_name,
                 COALESCE(brands.name, "") as brand_name,
                 COALESCE(units.name, "") as unit_name,
-                COALESCE(soh.onhand_qty, 0) as onhand_qty
+                COALESCE(SUM(ws.total_pieces), 0) as onhand_qty
             ')
+            ->groupBy('products.id', 'products.item_code', 'products.item_name', 'products.category_id', 'products.brand_id', 'products.color', 'products.alert_quantity', 'categories.name', 'brands.name', 'units.name')
             ->orderBy('products.item_name')
             ->get();
 
-        return view('admin_panel.Reporting.onhand', compact('rows'));
+        $allColors = [];
+        $allSizes = [];
+
+        foreach ($products as $p) {
+            $productColors = [];
+            $productSizes = [];
+            $variants = [];
+            if ($p->color) {
+                try {
+                    $parsed = is_string($p->color) ? json_decode($p->color, true) : $p->color;
+                    if (is_array($parsed) && count($parsed) > 0 && isset($parsed[0]['name'])) {
+                        $variants = $parsed;
+                    }
+                } catch (\Exception $e) {}
+            }
+
+            if (!empty($variants)) {
+                foreach ($variants as $v) {
+                    $c = trim($v['color'] ?? '');
+                    if ($c !== '' && $c !== '-') {
+                        $productColors[] = strtoupper($c);
+                        $allColors[] = strtoupper($c);
+                    }
+                    $s = trim($v['size'] ?? '');
+                    if ($s !== '' && $s !== '-') {
+                        $productSizes[] = strtoupper($s);
+                        $allSizes[] = strtoupper($s);
+                    }
+                }
+            }
+            $p->colors_list = array_values(array_unique($productColors));
+            $p->sizes_list = array_values(array_unique($productSizes));
+        }
+
+        $allColors = array_values(array_unique($allColors));
+        sort($allColors);
+        $allSizes = array_values(array_unique($allSizes));
+        sort($allSizes);
+
+        $rows = $products;
+
+        return view('admin_panel.Reporting.onhand', compact('rows', 'warehouses', 'warehouseId', 'categories', 'brands', 'allColors', 'allSizes'));
     }
 
     public function item_stock_report()
@@ -1531,8 +1594,13 @@ class ReportingController extends Controller
 
             $allIds = array_unique(array_merge($customerIds, $obCustomerIds));
 
+            $zoneName = '';
             // Apply zone filter if provided
             if ($zoneId) {
+                $zoneRecord = \App\Models\Zone::find($zoneId);
+                if ($zoneRecord) {
+                    $zoneName = $zoneRecord->zone;
+                }
                 // Filter allIds to only those customers who belong to the selected zone
                 $validZoneIds = \App\Models\Customer::where('zone', $zoneId)->pluck('id')->toArray();
                 $allIds = array_intersect($allIds, $validZoneIds);
@@ -1552,7 +1620,7 @@ class ReportingController extends Controller
 
                     // Try to find payment account name for receipt entries
                     $accountName = '';
-                    if ($row['credit'] > 0 && $row['source_type']) {
+                    if ($row['credit'] > 0 && ($row['source_type'] ?? null)) {
                         $accountName = $this->getPaymentAccountName($row['source_type'], $row['source_id']);
                     }
                     if ($accountName) {
@@ -1560,9 +1628,9 @@ class ReportingController extends Controller
                     }
 
                     $ref = '-';
-                    if (preg_match('/Invoice #(\S+)/', $desc, $matches)) {
+                    if (preg_match('/(?:Invoice|Receipt|Slip|Ref)\s*#\s*([A-Za-z0-9_\-]+)/i', $desc, $matches)) {
                         $ref = $matches[1];
-                    } elseif (preg_match('/Receipt #(\S+)/', $desc, $matches)) {
+                    } elseif (preg_match('/\b(INV-\d+|REC-\d+|SAL-\d+[\w-]*)\b/i', $desc, $matches)) {
                         $ref = $matches[1];
                     }
 
@@ -1603,7 +1671,7 @@ class ReportingController extends Controller
             }
 
             return response()->json([
-                'customer' => (object)['customer_name' => 'All Customers'],
+                'customer' => (object)['customer_name' => $zoneName ? "All Customers ({$zoneName})" : 'All Customers'],
                 'opening_balance' => $totalOpening,
                 'closing_balance' => $totalClosing,
                 'transactions' => $allTransactions,
@@ -1619,7 +1687,7 @@ class ReportingController extends Controller
 
         $ledgerData = $balanceService->getCustomerLedger($customerId, $start, $end);
 
-        $transactions = collect($ledgerData['transactions'])->map(function ($row) {
+        $transactions = collect($ledgerData['transactions'])->map(function ($row) use ($customer) {
             $desc = $row['description'] ?? '';
 
             // Try to find payment account name for receipt entries
@@ -1632,9 +1700,9 @@ class ReportingController extends Controller
             }
 
             $ref = '-';
-            if (preg_match('/Invoice #(\S+)/', $desc, $matches)) {
+            if (preg_match('/(?:Invoice|Receipt|Slip|Ref)\s*#\s*([A-Za-z0-9_\-]+)/i', $desc, $matches)) {
                 $ref = $matches[1];
-            } elseif (preg_match('/Receipt #(\S+)/', $desc, $matches)) {
+            } elseif (preg_match('/\b(INV-\d+|REC-\d+|SAL-\d+[\w-]*)\b/i', $desc, $matches)) {
                 $ref = $matches[1];
             }
 
@@ -1649,6 +1717,7 @@ class ReportingController extends Controller
                 'date' => $formattedDate,
                 'invoice' => $ref,
                 'description' => $desc,
+                'customer_name' => $customer->customer_name,
                 'debit' => $row['debit'] ?? 0,
                 'credit' => $row['credit'] ?? 0,
                 'balance' => $row['balance'] ?? 0,
@@ -1742,11 +1811,9 @@ class ReportingController extends Controller
                     }
 
                     $ref = '-';
-                    if (preg_match('/PUR-(\S+)/', $desc, $matches)) {
-                        $ref = 'PUR-' . $matches[1];
-                    } elseif (preg_match('/Payment #(\S+)/', $desc, $matches)) {
+                    if (preg_match('/\b(PUR-\d+|PINV-\d+|INV-\d+|REC-\d+|VR-\d+|PAY-\S+|RET-\d+|VB-\d+)\b/i', $desc, $matches)) {
                         $ref = $matches[1];
-                    } elseif (preg_match('/Purchase #(\S+)/', $desc, $matches)) {
+                    } elseif (preg_match('/(?:Purchase|Payment|Return|Invoice|Bill|Ref)\s*#\s*([A-Za-z0-9_\-]+)/i', $desc, $matches)) {
                         $ref = $matches[1];
                     }
 
@@ -1803,7 +1870,7 @@ class ReportingController extends Controller
 
         $ledgerData = $balanceService->getVendorLedger($vendorId, $start, $end);
 
-        $transactions = collect($ledgerData['transactions'])->map(function ($row) {
+        $transactions = collect($ledgerData['transactions'])->map(function ($row) use ($vendor) {
             $desc = $row['description'] ?? '';
 
             $accountName = '';
@@ -1815,11 +1882,9 @@ class ReportingController extends Controller
             }
 
             $ref = '-';
-            if (preg_match('/PUR-(\S+)/', $desc, $matches)) {
-                $ref = 'PUR-' . $matches[1];
-            } elseif (preg_match('/Payment #(\S+)/', $desc, $matches)) {
+            if (preg_match('/\b(PUR-\d+|PINV-\d+|INV-\d+|REC-\d+|VR-\d+|PAY-\S+|RET-\d+|VB-\d+)\b/i', $desc, $matches)) {
                 $ref = $matches[1];
-            } elseif (preg_match('/Purchase #(\S+)/', $desc, $matches)) {
+            } elseif (preg_match('/(?:Purchase|Payment|Return|Invoice|Bill|Ref)\s*#\s*([A-Za-z0-9_\-]+)/i', $desc, $matches)) {
                 $ref = $matches[1];
             }
 
@@ -1834,6 +1899,7 @@ class ReportingController extends Controller
                 'date' => $formattedDate,
                 'invoice' => $ref,
                 'description' => $desc,
+                'vendor_name' => $vendor->name,
                 'debit' => $row['debit'] ?? 0,
                 'credit' => $row['credit'] ?? 0,
                 'balance' => $row['balance'] ?? 0,

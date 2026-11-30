@@ -111,6 +111,18 @@
         .no-print, header, .sidebar, .navbar, footer { display: none !important; }
         .sale-report-container { padding: 0 !important; background: #fff !important; }
         .card { border: 1px solid #dee2e6 !important; box-shadow: none !important; margin-bottom: 10px !important; }
+        .sale-table-wrap {
+            height: auto !important;
+            max-height: none !important;
+            overflow: visible !important;
+            border: none !important;
+        }
+        .report-table thead th {
+            background-color: #1e293b !important;
+            color: #ffffff !important;
+            -webkit-print-color-adjust: exact;
+            print-color-adjust: exact;
+        }
     }
 </style>
 
@@ -151,6 +163,9 @@
                         <button type="button" class="btn btn-light border btn-sm px-3 fw-bold text-secondary d-inline-flex align-items-center btnResetTrigger" style="height: 32px; border-radius: 6px; font-size: .78rem; margin-right: 8px !important;">
                             <i class="fas fa-undo me-1"></i> Reset
                         </button>
+                        <button type="button" class="btn btn-outline-success btn-sm px-3 fw-bold d-inline-flex align-items-center btnExportExcel" style="height: 32px; border-radius: 6px; font-size: .78rem; margin-right: 8px !important;">
+                            <i class="fas fa-file-excel me-1"></i> Excel
+                        </button>
                         <button type="button" class="btn btn-outline-secondary btn-sm px-3 fw-bold d-inline-flex align-items-center btnPrintReport" style="height: 32px; border-radius: 6px; font-size: .78rem;">
                             <i class="fas fa-print me-1"></i> Print
                         </button>
@@ -180,11 +195,14 @@
                     <div class="col-md-3">
                         <label for="quick_filter_desk" class="sale-filter-label mb-1 d-block">Quick Filter:</label>
                         <select id="quick_filter_desk" class="form-control form-control-sm quickFilterSelect" style="height: 34px !important; font-size: .78rem; border-radius: 6px !important; border: 1px solid #cbd5e1 !important; background-color: #ffffff !important;">
-                            <option value="custom">Custom Range</option>
-                            <option value="daily">Daily (Today)</option>
-                            <option value="weekly">Weekly (This Week)</option>
-                            <option value="monthly">Monthly (This Month)</option>
-                            <option value="yearly">Yearly (This Year)</option>
+                            <option value="custom" selected>Custom Range</option>
+                            <option value="all">All Time</option>
+                            <option value="daily">Today</option>
+                            <option value="yesterday">Yesterday</option>
+                            <option value="weekly">This Week</option>
+                            <option value="monthly">This Month</option>
+                            <option value="last_month">Last Month</option>
+                            <option value="yearly">This Year</option>
                         </select>
                     </div>
                 </div>
@@ -230,11 +248,14 @@
                     <div class="col-12 mb-1">
                         <label class="form-label mb-1 fw-bold text-secondary" style="font-size: 11px;">Quick Filter</label>
                         <select class="form-control form-control-sm quickFilterSelect" style="font-size: 11px; height: 34px !important; border-radius: 6px !important; border: 1px solid #cbd5e1 !important; background-color: #ffffff !important;">
-                            <option value="custom">Custom Range</option>
-                            <option value="daily">Daily (Today)</option>
-                            <option value="weekly">Weekly (This Week)</option>
-                            <option value="monthly">Monthly (This Month)</option>
-                            <option value="yearly">Yearly (This Year)</option>
+                            <option value="custom" selected>Custom Range</option>
+                            <option value="all">All Time</option>
+                            <option value="daily">Today</option>
+                            <option value="yesterday">Yesterday</option>
+                            <option value="weekly">This Week</option>
+                            <option value="monthly">This Month</option>
+                            <option value="last_month">Last Month</option>
+                            <option value="yearly">This Year</option>
                         </select>
                     </div>
 
@@ -255,11 +276,14 @@
                         </button>
                     </div>
 
-                    {{-- 6. Centralized Reset & Print Actions With Horizontal Gap --}}
+                    {{-- 6. Centralized Reset, Excel & Print Actions With Horizontal Gap --}}
                     <div class="col-12">
-                        <div class="d-flex align-items-center justify-content-center gap-2 pt-1" style="gap: 10px !important;">
-                            <button type="button" class="btn btn-light border btn-sm flex-fill fw-bold text-secondary btnResetTrigger" style="font-size: 11px; margin-right: 8px !important;">
+                        <div class="d-flex align-items-center justify-content-center gap-2 pt-1" style="gap: 8px !important;">
+                            <button type="button" class="btn btn-light border btn-sm flex-fill fw-bold text-secondary btnResetTrigger" style="font-size: 11px;">
                                 <i class="fas fa-undo me-1"></i> Reset
+                            </button>
+                            <button type="button" class="btn btn-outline-success btn-sm flex-fill fw-bold btnExportExcel" style="font-size: 11px;">
+                                <i class="fas fa-file-excel me-1"></i> Excel
                             </button>
                             <button type="button" class="btn btn-outline-secondary btn-sm flex-fill fw-bold btnPrintReport" style="font-size: 11px;">
                                 <i class="fas fa-print me-1"></i> Print
@@ -406,25 +430,37 @@
                 let start = new Date();
                 let end = new Date();
 
-                if (val === 'daily') {
-                } else if (val === 'weekly') {
-                    let day = today.getDay();
-                    let diff = today.getDate() - day + (day === 0 ? -6 : 1);
-                    start.setDate(diff);
-                } else if (val === 'monthly') {
-                    start.setDate(1);
-                } else if (val === 'yearly') {
-                    start.setMonth(0, 1);
-                } else if (val === 'custom') {
-                    return;
-                }
-
                 let formatDate = (d) => {
                     let m = '' + (d.getMonth() + 1), day = '' + d.getDate(), y = d.getFullYear();
                     if (m.length < 2) m = '0' + m;
                     if (day.length < 2) day = '0' + day;
                     return [y, m, day].join('-');
                 };
+
+                if (val === 'all') {
+                    $('.startDateInput').val('2000-01-01');
+                    $('.endDateInput').val(formatDate(today));
+                    loadLedger();
+                    return;
+                } else if (val === 'daily') {
+                    // today to today
+                } else if (val === 'yesterday') {
+                    start.setDate(today.getDate() - 1);
+                    end.setDate(today.getDate() - 1);
+                } else if (val === 'weekly') {
+                    let day = today.getDay();
+                    let diff = today.getDate() - day + (day === 0 ? -6 : 1);
+                    start.setDate(diff);
+                } else if (val === 'monthly') {
+                    start.setDate(1);
+                } else if (val === 'last_month') {
+                    start = new Date(today.getFullYear(), today.getMonth() - 1, 1);
+                    end = new Date(today.getFullYear(), today.getMonth(), 0);
+                } else if (val === 'yearly') {
+                    start.setMonth(0, 1);
+                } else if (val === 'custom') {
+                    return;
+                }
 
                 $('.startDateInput').val(formatDate(start));
                 $('.endDateInput').val(formatDate(end));
@@ -448,6 +484,39 @@
             });
 
             $('.btnPrintReport').on('click', () => window.print());
+
+            // Export Excel (CSV)
+            $(document).on('click', '.btnExportExcel', function() {
+                let csv = [];
+                let custTitle = $('#ledgerHeader h6').text().trim() || 'Customer Ledger';
+                let periodTitle = $('#ledgerHeader small').text().trim() || '';
+                
+                csv.push(['"Young Fashion - Customer Ledger Report"'].join(','));
+                csv.push(['"Customer: ' + custTitle.replace(/"/g, '""') + '"'].join(','));
+                csv.push(['"Period: ' + periodTitle.replace(/"/g, '""') + '"'].join(','));
+                csv.push([]);
+                csv.push(['"Date"', '"Ref / Invoice"', '"Customer"', '"Description"', '"Debit (Dr)"', '"Credit (Cr)"', '"Balance"'].join(','));
+                
+                $('#ledgerBody tr').each(function() {
+                    let row = [];
+                    $(this).find('td').each(function() {
+                        let text = $(this).text().trim().replace(/\s+/g, ' ').replace(/"/g, '""');
+                        row.push('"' + text + '"');
+                    });
+                    if (row.length > 0) {
+                        csv.push(row.join(','));
+                    }
+                });
+
+                let blob = new Blob([csv.join('\r\n')], { type: 'text/csv;charset=utf-8;' });
+                let link = document.createElement('a');
+                link.href = URL.createObjectURL(blob);
+                let safeName = custTitle.replace(/[^a-zA-Z0-9_-]/g, '_');
+                link.download = 'Customer_Ledger_' + safeName + '.csv';
+                document.body.appendChild(link);
+                link.click();
+                document.body.removeChild(link);
+            });
 
             function loadLedger() {
                 let zid = $(".zoneSelect").val();
@@ -486,7 +555,8 @@
                     let lastBalance = parseFloat(res.opening_balance);
 
                     // Update Top Metrics (Desktop & Mobile)
-                    let formattedOpening = 'Rs ' + lastBalance.toLocaleString(undefined, {minimumFractionDigits: 2, maximumFractionDigits: 2});
+                    let openLabel = lastBalance >= 0 ? 'Dr' : 'Cr';
+                    let formattedOpening = 'Rs ' + Math.abs(lastBalance).toLocaleString(undefined, {minimumFractionDigits: 2, maximumFractionDigits: 2}) + ' ' + openLabel;
                     $('#pillOpeningBalance, #mobPillOpeningBalance').text(formattedOpening);
 
                     // Desktop Opening Row
@@ -499,7 +569,7 @@
                             <td class="text-end">-</td>
                             <td class="text-end">-</td>
                             <td class="text-end text-dark">
-                                Rs ${lastBalance.toLocaleString(undefined, {minimumFractionDigits: 2})} 
+                                Rs ${Math.abs(lastBalance).toLocaleString(undefined, {minimumFractionDigits: 2})} <small class="text-muted">${openLabel}</small>
                             </td>
                         </tr>
                     `;
@@ -508,68 +578,83 @@
                         <div class="mob-card p-2.5 p-2 mb-2 bg-light">
                             <div class="d-flex justify-content-between align-items-center">
                                 <strong class="text-dark" style="font-size: 12.5px;">Opening Balance (B/F)</strong>
-                                <strong class="text-dark" style="font-size: 13px;">Rs ${lastBalance.toLocaleString(undefined, {minimumFractionDigits: 2})}</strong>
+                                <strong class="text-dark" style="font-size: 13px;">Rs ${Math.abs(lastBalance).toLocaleString(undefined, {minimumFractionDigits: 2})} <small>${openLabel}</small></strong>
                             </div>
                         </div>
                     `;
 
-                    res.transactions.forEach((t, i) => {
-                        let debit = t.debit && t.debit > 0 ? parseFloat(t.debit) : 0;
-                        let credit = t.credit && t.credit > 0 ? parseFloat(t.credit) : 0;
-                        totalDebit += debit;
-                        totalCredit += credit;
-                        lastBalance = parseFloat(t.balance);
-
-                        let balLabel = lastBalance >= 0 ? 'Dr' : 'Cr';
-                        let balClass = lastBalance >= 0 ? 'balance-positive' : 'balance-negative';
-                        let custName = t.customer_name || '-';
-
-                        // Desktop Row
+                    if (res.transactions.length === 0) {
                         html += `
                             <tr>
-                                <td class="text-center small text-nowrap">${t.date}</td>
-                                <td class="text-center"><span class="badge bg-light text-primary border font-monospace">${t.invoice ?? '-'}</span></td>
-                                <td class="fw-bold text-dark">${custName}</td>
-                                <td class="text-start">${t.description}</td>
-                                <td class="text-end text-danger fw-semibold">${debit > 0 ? 'Rs ' + debit.toLocaleString(undefined, {minimumFractionDigits: 2}) : '-'}</td>
-                                <td class="text-end text-success fw-semibold">${credit > 0 ? 'Rs ' + credit.toLocaleString(undefined, {minimumFractionDigits: 2}) : '-'}</td>
-                                <td class="text-end fw-bold ${balClass}">
-                                    Rs ${Math.abs(lastBalance).toLocaleString(undefined, {minimumFractionDigits: 2})} 
-                                    <small class="text-muted" style="font-size:0.75em">${balLabel}</small>
+                                <td colspan="7" class="text-center text-muted py-4">
+                                    <i class="fas fa-info-circle me-1"></i> No transactions found in this period.
                                 </td>
                             </tr>
                         `;
-
-                        // Mobile Card
                         mobHtml += `
-                            <div class="mob-card p-2.5 p-2 mb-2">
-                                <div class="d-flex justify-content-between align-items-center mb-1">
-                                    <span class="badge bg-light text-primary border font-monospace">${t.invoice ?? 'REF'}</span>
-                                    <small class="text-muted" style="font-size: 10.5px;">${t.date}</small>
-                                </div>
-                                <div class="mb-1">
-                                    <strong class="text-dark d-block" style="font-size: 12.5px;">${custName}</strong>
-                                    <small class="text-muted d-block" style="font-size: 11px;">${t.description}</small>
-                                </div>
-                                <div class="border-top pt-2 mt-1">
-                                    <div class="row g-1 text-center" style="font-size: 11px;">
-                                        <div class="col-4 border-end">
-                                            <span class="text-muted d-block" style="font-size: 10px;">Debit (Dr)</span>
-                                            <strong class="text-danger">${debit > 0 ? 'Rs ' + debit.toLocaleString(undefined, {minimumFractionDigits: 2}) : '-'}</strong>
-                                        </div>
-                                        <div class="col-4 border-end">
-                                            <span class="text-muted d-block" style="font-size: 10px;">Credit (Cr)</span>
-                                            <strong class="text-success">${credit > 0 ? 'Rs ' + credit.toLocaleString(undefined, {minimumFractionDigits: 2}) : '-'}</strong>
-                                        </div>
-                                        <div class="col-4">
-                                            <span class="text-muted d-block" style="font-size: 10px;">Balance</span>
-                                            <strong class="${balClass}">Rs ${Math.abs(lastBalance).toLocaleString(undefined, {minimumFractionDigits: 2})} <small>${balLabel}</small></strong>
+                            <div class="text-center text-muted py-4 small">
+                                <i class="fas fa-info-circle me-1"></i> No transactions found in this period.
+                            </div>
+                        `;
+                    } else {
+                        res.transactions.forEach((t, i) => {
+                            let debit = t.debit && t.debit > 0 ? parseFloat(t.debit) : 0;
+                            let credit = t.credit && t.credit > 0 ? parseFloat(t.credit) : 0;
+                            totalDebit += debit;
+                            totalCredit += credit;
+                            lastBalance = parseFloat(t.balance);
+
+                            let balLabel = lastBalance >= 0 ? 'Dr' : 'Cr';
+                            let balClass = lastBalance >= 0 ? 'balance-positive' : 'balance-negative';
+                            let custName = t.customer_name || (res.customer ? res.customer.customer_name : '-');
+
+                            // Desktop Row
+                            html += `
+                                <tr>
+                                    <td class="text-center small text-nowrap">${t.date}</td>
+                                    <td class="text-center"><span class="badge bg-light text-primary border font-monospace">${t.invoice ?? '-'}</span></td>
+                                    <td class="fw-bold text-dark">${custName}</td>
+                                    <td class="text-start">${t.description}</td>
+                                    <td class="text-end text-danger fw-semibold">${debit > 0 ? 'Rs ' + debit.toLocaleString(undefined, {minimumFractionDigits: 2}) : '-'}</td>
+                                    <td class="text-end text-success fw-semibold">${credit > 0 ? 'Rs ' + credit.toLocaleString(undefined, {minimumFractionDigits: 2}) : '-'}</td>
+                                    <td class="text-end fw-bold ${balClass}">
+                                        Rs ${Math.abs(lastBalance).toLocaleString(undefined, {minimumFractionDigits: 2})} 
+                                        <small class="text-muted" style="font-size:0.75em">${balLabel}</small>
+                                    </td>
+                                </tr>
+                            `;
+
+                            // Mobile Card
+                            mobHtml += `
+                                <div class="mob-card p-2.5 p-2 mb-2">
+                                    <div class="d-flex justify-content-between align-items-center mb-1">
+                                        <span class="badge bg-light text-primary border font-monospace">${t.invoice ?? 'REF'}</span>
+                                        <small class="text-muted" style="font-size: 10.5px;">${t.date}</small>
+                                    </div>
+                                    <div class="mb-1">
+                                        <strong class="text-dark d-block" style="font-size: 12.5px;">${custName}</strong>
+                                        <small class="text-muted d-block" style="font-size: 11px;">${t.description}</small>
+                                    </div>
+                                    <div class="border-top pt-2 mt-1">
+                                        <div class="row g-1 text-center" style="font-size: 11px;">
+                                            <div class="col-4 border-end">
+                                                <span class="text-muted d-block" style="font-size: 10px;">Debit (Dr)</span>
+                                                <strong class="text-danger">${debit > 0 ? 'Rs ' + debit.toLocaleString(undefined, {minimumFractionDigits: 2}) : '-'}</strong>
+                                            </div>
+                                            <div class="col-4 border-end">
+                                                <span class="text-muted d-block" style="font-size: 10px;">Credit (Cr)</span>
+                                                <strong class="text-success">${credit > 0 ? 'Rs ' + credit.toLocaleString(undefined, {minimumFractionDigits: 2}) : '-'}</strong>
+                                            </div>
+                                            <div class="col-4">
+                                                <span class="text-muted d-block" style="font-size: 10px;">Balance</span>
+                                                <strong class="${balClass}">Rs ${Math.abs(lastBalance).toLocaleString(undefined, {minimumFractionDigits: 2})} <small>${balLabel}</small></strong>
+                                            </div>
                                         </div>
                                     </div>
                                 </div>
-                            </div>
-                        `;
-                    });
+                            `;
+                        });
+                    }
 
                     // Totals Row
                     html += `

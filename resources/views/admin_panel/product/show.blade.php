@@ -117,6 +117,33 @@
         background: rgba(255,255,255,0.25) !important;
         color: #ffffff !important;
     }
+    .chip-qty-badge {
+        font-size: 14px !important;
+        font-weight: 800 !important;
+        padding: 3px 8px !important;
+        border-radius: 8px !important;
+        letter-spacing: 0.3px;
+        background: #f1f5f9;
+        color: #0f172a;
+        line-height: 1.1;
+        display: inline-flex;
+        align-items: center;
+    }
+    .view-color-chip.active .chip-qty-badge {
+        background: rgba(255, 255, 255, 0.35) !important;
+        color: #ffffff !important;
+    }
+    .numeric-cell-lg {
+        font-size: 14.5px !important;
+        font-weight: 700 !important;
+        font-variant-numeric: tabular-nums;
+    }
+    .stock-badge-lg {
+        font-size: 13px !important;
+        font-weight: 700 !important;
+        padding: 5px 10px !important;
+        border-radius: 8px !important;
+    }
     .view-color-chip[data-color="discounted"].active {
         background: #dc2626 !important;
         color: #ffffff !important;
@@ -437,10 +464,10 @@
                             <i class="fas fa-boxes text-primary me-2"></i>Product Variants &amp; Units
                         </span>
                         <span class="badge {{ ($shopStock ?? 0) > 0 ? 'bg-success' : 'bg-warning text-dark' }} px-3 py-1 fs-6 ms-2">
-                            <i class="fas fa-store me-1"></i>Shop Stock: {{ $shopStock ?? 0 }} Pairs
+                            <i class="fas fa-store me-1"></i>Shop Stock: <strong style="font-size: 15px;">{{ $shopStock ?? 0 }}</strong> Pairs
                         </span>
                         <span class="badge bg-secondary text-white px-3 py-1 fs-6 ms-1">
-                            <i class="fas fa-warehouse me-1"></i>Godown: {{ $warehouseStock ?? 0 }} Pairs
+                            <i class="fas fa-warehouse me-1"></i>Godown: <strong style="font-size: 15px;">{{ $warehouseStock ?? 0 }}</strong> Pairs
                         </span>
                     </div>
 
@@ -451,26 +478,36 @@
                             <input type="text" class="form-control border-start-0" id="variantSearchInput" placeholder="Search size, color, barcode...">
                         </div>
                         <div class="d-flex gap-1 flex-wrap" id="variantColorFilters">
+                            @php
+                                $colorStockMap = [];
+                                $totalStockPieces = 0;
+                                foreach ($variants as $v) {
+                                    $c = (!empty($v['color']) && $v['color'] !== '-') ? trim($v['color']) : 'General';
+                                    $vShopStock = (float)($v['shop_stock'] ?? $v['available_stock'] ?? 0);
+                                    $vWhStock = (float)($v['warehouse_stock'] ?? 0);
+                                    $vTotal = (float)($v['total_stock'] ?? ($vShopStock + $vWhStock));
+
+                                    $colorStockMap[$c] = ($colorStockMap[$c] ?? 0) + $vTotal;
+                                    $totalStockPieces += $vTotal;
+                                }
+                                $fmtTotalPieces = (int)$totalStockPieces == $totalStockPieces ? (int)$totalStockPieces : rtrim(rtrim(number_format($totalStockPieces, 2, '.', ''), '0'), '.');
+                            @endphp
                             <button type="button" class="view-color-chip active color-filter-btn" data-color="all">
-                                <span>All Variants</span> <span class="badge bg-light text-dark ms-1">{{ count($variants) }}</span>
+                                <span>All Variants</span> <span class="badge chip-qty-badge ms-1">{{ $fmtTotalPieces }}</span>
                             </button>
                             @if($discountCount > 0)
                                 <button type="button" class="view-color-chip color-filter-btn" data-color="discounted" style="border-color: #fca5a5; color: #dc2626; background: #fff1f2;">
                                     <i class="fas fa-tag text-danger me-1"></i>
-                                    <span>On Discount</span> <span class="badge bg-danger text-white ms-1">{{ $discountCount }}</span>
+                                    <span>On Discount</span> <span class="badge chip-qty-badge bg-danger text-white ms-1">{{ $discountCount }}</span>
                                 </button>
                             @endif
-                            @php
-                                $colorCounts = [];
-                                foreach ($variants as $v) {
-                                    $c = (!empty($v['color']) && $v['color'] !== '-') ? trim($v['color']) : 'General';
-                                    $colorCounts[$c] = ($colorCounts[$c] ?? 0) + 1;
-                                }
-                            @endphp
-                            @foreach ($colorCounts as $cName => $cnt)
+                            @foreach ($colorStockMap as $cName => $cQty)
+                                @php
+                                    $fmtQty = (int)$cQty == $cQty ? (int)$cQty : rtrim(rtrim(number_format($cQty, 2, '.', ''), '0'), '.');
+                                @endphp
                                 <button type="button" class="view-color-chip color-filter-btn" data-color="{{ $cName }}">
                                     <i class="fas fa-circle me-1" style="font-size: 8px;"></i>
-                                    <span>{{ $cName }}</span> <span class="badge bg-light text-dark ms-1">{{ $cnt }}</span>
+                                    <span>{{ strtoupper($cName) }}</span> <span class="badge chip-qty-badge ms-1">{{ $fmtQty }}</span>
                                 </button>
                             @endforeach
                         </div>
@@ -517,10 +554,10 @@
                                     $vPhotos = $v['resolved_photos'] ?? [];
                                 @endphp
                                 <tr class="variant-data-row {{ !empty($v['active_discount']) ? 'variant-promo-active' : '' }}" data-has-discount="{{ !empty($v['active_discount']) ? '1' : '0' }}" data-color="{{ $vColor }}" data-search="{{ strtolower("$vName $vSize $vColor $vBarcode") }}">
-                                    <td class="ps-4 py-3 text-center text-muted fw-bold">{{ $idx + 1 }}</td>
+                                    <td class="ps-4 py-3 text-center text-muted fw-bold numeric-cell-lg">{{ $idx + 1 }}</td>
                                     <td class="py-3 text-start fw-bold text-dark">{{ $vName }}</td>
-                                    <td class="py-3 text-center"><span class="badge bg-light text-dark border px-2 py-1 fs-6">{{ $vSize }}</span></td>
-                                    <td class="py-3 text-center"><span class="badge bg-secondary text-white px-2 py-1">{{ $vColor }}</span></td>
+                                    <td class="py-3 text-center"><span class="badge bg-light text-dark border px-2.5 py-1" style="font-size: 14.5px; font-weight: 800;">{{ $vSize }}</span></td>
+                                    <td class="py-3 text-center"><span class="badge bg-secondary text-white px-2.5 py-1" style="font-size: 12px; font-weight: 700;">{{ $vColor }}</span></td>
                                     <td class="py-3 text-center">
                                         @if(count($vPhotos) > 0)
                                             @php
@@ -548,18 +585,18 @@
                                             $effectiveAlert = (float)($vAlert > 0 ? $vAlert : ($product->alert_carton_quantity ?? ($product->alert_quantity ?? 0)));
                                         @endphp
                                         @if($vShopStock <= 0)
-                                            <span class="badge bg-danger text-white px-2 py-1"><i class="fas fa-times-circle me-1"></i>0 in Shop</span>
+                                            <span class="badge bg-danger text-white stock-badge-lg"><i class="fas fa-times-circle me-1"></i>0 in Shop</span>
                                         @elseif($effectiveAlert > 0 && $vShopStock <= $effectiveAlert)
-                                            <span class="badge bg-warning text-dark px-2 py-1"><i class="fas fa-exclamation-triangle me-1"></i>{{ $vShopStock }} Low Stock</span>
+                                            <span class="badge bg-warning text-dark stock-badge-lg"><i class="fas fa-exclamation-triangle me-1"></i>{{ $vShopStock }} Low Stock</span>
                                         @else
-                                            <span class="badge bg-success text-white px-2 py-1"><i class="fas fa-check-circle me-1"></i>{{ $vShopStock }} in Shop</span>
+                                            <span class="badge bg-success text-white stock-badge-lg"><i class="fas fa-check-circle me-1"></i>{{ $vShopStock }} in Shop</span>
                                         @endif
                                     </td>
                                     <td class="py-3 text-center">
                                         @if($vWhStock > 0)
-                                            <span class="badge bg-light text-dark border px-2 py-1 fw-bold"><i class="fas fa-warehouse text-primary me-1"></i>{{ $vWhStock }} Godown</span>
+                                            <span class="badge bg-light text-dark border stock-badge-lg fw-bold"><i class="fas fa-warehouse text-primary me-1"></i>{{ $vWhStock }} Godown</span>
                                         @else
-                                            <span class="badge bg-light text-muted border px-2 py-1">0 Godown</span>
+                                            <span class="badge bg-light text-muted border stock-badge-lg">0 Godown</span>
                                         @endif
                                     </td>
                                     <td class="py-3 text-end" style="min-width: 155px;">
@@ -575,29 +612,29 @@
                                             @endphp
                                             <div class="d-flex flex-column align-items-end">
                                                 <div class="d-flex align-items-center gap-1 mb-1">
-                                                    <span class="badge bg-danger text-white fw-bold px-1.5 py-0.5" style="font-size: 10px; letter-spacing: 0.3px;">
+                                                    <span class="badge bg-danger text-white fw-bold px-1.5 py-0.5" style="font-size: 11px; letter-spacing: 0.3px;">
                                                         <i class="fas fa-tag me-0.5"></i>{{ $discPerc > 0 ? rtrim(rtrim(number_format($discPerc, 2), '0'), '.') . '% Off' : 'Rs. ' . number_format($totalOff) . ' Off' }}
                                                     </span>
-                                                    <span class="text-decoration-line-through text-muted small" style="font-size: 11px;">
+                                                    <span class="text-decoration-line-through text-muted small" style="font-size: 12px;">
                                                         Rs. {{ number_format($vSale) }}
                                                     </span>
                                                 </div>
-                                                <div class="fw-bold text-success fs-6" style="line-height: 1.1;">
+                                                <div class="fw-bold text-success" style="font-size: 16.5px; font-weight: 800; line-height: 1.1;">
                                                     Rs. {{ number_format($finalPrice) }}
                                                 </div>
-                                                <div class="text-danger fw-semibold mt-0.5" style="font-size: 10.5px;">
+                                                <div class="text-danger fw-semibold mt-0.5" style="font-size: 11px;">
                                                     Save Rs. {{ number_format($totalOff) }}
                                                 </div>
                                             </div>
                                         @else
-                                            <div class="fw-bold text-dark fs-6" style="line-height: 1.1;">Rs. {{ number_format($vSale) }}</div>
-                                            <span class="badge bg-light text-muted border mt-1" style="font-size: 10px; font-weight: 500;">Regular Price</span>
+                                            <div class="fw-bold text-dark" style="font-size: 16px; font-weight: 800; line-height: 1.1;">Rs. {{ number_format($vSale) }}</div>
+                                            <span class="badge bg-light text-muted border mt-1" style="font-size: 10.5px; font-weight: 600;">Regular Price</span>
                                         @endif
                                     </td>
-                                    <td class="py-3 text-end text-dark">Rs. {{ number_format($vWholesale) }}</td>
-                                    <td class="py-3 text-end text-muted">Rs. {{ number_format($vPurch) }}</td>
-                                    <td class="py-3 text-center text-muted">{{ $vAlert }}</td>
-                                    <td class="py-3 text-center"><code class="bg-light px-2 py-1 rounded border text-dark">{{ $vBarcode }}</code></td>
+                                    <td class="py-3 text-end text-dark numeric-cell-lg">Rs. {{ number_format($vWholesale) }}</td>
+                                    <td class="py-3 text-end text-muted numeric-cell-lg">Rs. {{ number_format($vPurch) }}</td>
+                                    <td class="py-3 text-center text-muted numeric-cell-lg">{{ $vAlert }}</td>
+                                    <td class="py-3 text-center"><code class="bg-light px-2.5 py-1.5 rounded border text-dark fw-bold" style="font-size: 13.5px; font-family: monospace;">{{ $vBarcode }}</code></td>
                                     @if (auth()->check() && (auth()->user()->can('products.delete') || auth()->user()->can('products.edit') || auth()->user()->email === 'admin@admin.com'))
                                         <td class="pe-4 py-3 text-center">
                                             <button type="button"
@@ -941,7 +978,7 @@ $(document).ready(function() {
             } else if (activeColor === 'discounted') {
                 matchesColor = hasDiscount;
             } else {
-                matchesColor = (rowColor === activeColor);
+                matchesColor = (String(rowColor).toLowerCase() === String(activeColor).toLowerCase());
             }
             let matchesSearch = (search === '' || searchData.includes(search));
 

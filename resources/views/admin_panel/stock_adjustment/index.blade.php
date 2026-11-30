@@ -306,45 +306,58 @@
                 <thead>
                     <tr>
                         <th style="width:40px;">#</th>
-                        <th style="width:130px;">Date &amp; Time</th>
-                        <th>Adjusted By</th>
+                        <th style="width:125px;">Date &amp; Time</th>
+                        <th style="min-width:220px;">Article</th>
                         <th>Warehouse</th>
-                        <th>Product Details</th>
-                        <th>Variant (If Any)</th>
-                        <th style="width:100px;">Type</th>
-                        <th style="width:90px;">Qty</th>
+                        <th style="width:95px;">Type</th>
+                        <th style="width:85px;" class="text-end">Qty</th>
                         <th>Stock Change (Old &rarr; New)</th>
                         <th>Reason / Remarks</th>
+                        <th>Adjusted By</th>
+                        <th style="width:80px;" class="text-center">Action</th>
                     </tr>
                 </thead>
                 <tbody>
                     @forelse ($adjustments as $key => $adj)
+                        @php
+                            $vInfo = $adj->extracted_variant ?? [
+                                'has_variant' => !empty($adj->variant_name),
+                                'name'        => $adj->variant_name ?: '-',
+                                'size'        => '-',
+                                'color'       => '-',
+                                'barcode'     => '-',
+                            ];
+                        @endphp
                         <tr>
                             <td style="color:var(--erp-muted); font-size:.72rem;">{{ $adjustments->firstItem() + $key }}</td>
                             <td>
-                                <div>{{ $adj->created_at ? $adj->created_at->format('d M Y') : '-' }}</div>
+                                <div class="fw-bold">{{ $adj->created_at ? $adj->created_at->format('d M Y') : '-' }}</div>
                                 <small style="color:var(--erp-muted); font-size:.7rem;">{{ $adj->created_at ? $adj->created_at->format('h:i A') : '' }}</small>
                             </td>
-                            <td class="fw-semibold">{{ $adj->user->name ?? 'System' }}</td>
                             <td>
-                                <span style="background:#f1f5f9; border-radius:5px; padding:2px 7px; font-size:.75rem; font-weight:600; color:#475569;">
-                                    <i class="fas fa-warehouse me-1" style="font-size:.65rem;"></i> {{ $adj->warehouse->name ?? $adj->warehouse->warehouse_name ?? 'Warehouse #'.$adj->warehouse_id }}
-                                </span>
-                            </td>
-                            <td>
-                                <div class="fw-semibold" style="font-size:.84rem;">{{ $adj->product->item_name ?? 'Product #'.$adj->product_id }}</div>
-                                <code style="background:#f8fafc; border:1px solid #e2e8f0; border-radius:4px; padding:1px 5px; font-size:.7rem; color:#334155;">
-                                    {{ $adj->product->item_code ?? '' }}
-                                </code>
-                            </td>
-                            <td>
-                                @if($adj->variant_name)
-                                    <span style="background:#e0f2fe; color:#0284c7; border:1px solid #bae6fd; border-radius:6px; padding:3px 8px; font-size:.75rem; font-weight:600;">
-                                        <i class="fas fa-tags me-1" style="font-size:.65rem;"></i> {{ $adj->variant_name }}
+                                <div class="d-flex align-items-center gap-1.5 mb-1">
+                                    <span class="badge bg-light text-primary border font-monospace fw-bold" style="font-size: .75rem;">
+                                        {{ $adj->product->item_code ?? 'ART-'.$adj->product_id }}
                                     </span>
-                                @else
-                                    <span style="color:#94a3b8; font-size:.75rem;">— Standard Product —</span>
+                                    @if($vInfo['has_variant'])
+                                        <span class="badge bg-info-subtle text-info border" style="font-size: .68rem;">
+                                            <i class="fas fa-tags me-0.5"></i> Variant Item
+                                        </span>
+                                    @endif
+                                </div>
+                                <div class="fw-bold text-dark" style="font-size: .86rem; line-height: 1.2;">
+                                    {{ $adj->product->item_name ?? 'Product #'.$adj->product_id }}
+                                </div>
+                                @if($adj->product && ($adj->product->brand || $adj->product->category_relation))
+                                    <small class="text-muted" style="font-size: .7rem;">
+                                        {{ $adj->product->brand->name ?? '' }} {{ $adj->product->category_relation ? '• ' . $adj->product->category_relation->name : '' }}
+                                    </small>
                                 @endif
+                            </td>
+                            <td>
+                                <span style="background:#f1f5f9; border-radius:6px; padding:3px 8px; font-size:.75rem; font-weight:600; color:#475569;">
+                                    <i class="fas fa-warehouse me-1 text-primary" style="font-size:.65rem;"></i> {{ $adj->warehouse->name ?? $adj->warehouse->warehouse_name ?? 'Warehouse #'.$adj->warehouse_id }}
+                                </span>
                             </td>
                             <td>
                                 @if($adj->type === 'add')
@@ -355,7 +368,7 @@
                                     <span class="badge-set"><i class="fas fa-equals me-1"></i> Set</span>
                                 @endif
                             </td>
-                            <td class="fw-bold" style="font-size:.85rem;">
+                            <td class="fw-bold text-end" style="font-size:.88rem;">
                                 {{ number_format($adj->qty, 2) }}
                             </td>
                             <td>
@@ -365,8 +378,37 @@
                                     <span class="stock-new">{{ number_format($adj->new_stock, 0) }}</span>
                                 </div>
                             </td>
-                            <td style="max-width:240px; white-space:normal;">
+                            <td style="max-width:200px; white-space:normal;">
                                 <span style="font-size:.78rem; color:#334155;">{{ $adj->reason }}</span>
+                            </td>
+                            <td class="fw-semibold text-secondary" style="font-size:.78rem;">
+                                {{ $adj->user->name ?? 'System' }}
+                            </td>
+                            <td class="text-center">
+                                <button type="button" 
+                                        class="btn btn-sm btn-outline-primary px-2.5 py-1 fw-bold rounded-2 btn-view-adj"
+                                        style="font-size:.75rem;"
+                                        data-id="{{ $adj->id }}"
+                                        data-ref="ADJ-{{ str_pad($adj->id, 5, '0', STR_PAD_LEFT) }}"
+                                        data-date="{{ $adj->created_at ? $adj->created_at->format('d M Y, h:i A') : '-' }}"
+                                        data-user="{{ $adj->user->name ?? 'System' }}"
+                                        data-warehouse="{{ $adj->warehouse->name ?? $adj->warehouse->warehouse_name ?? 'Warehouse #'.$adj->warehouse_id }}"
+                                        data-article-code="{{ $adj->product->item_code ?? 'ART-'.$adj->product_id }}"
+                                        data-article-name="{{ $adj->product->item_name ?? 'Product #'.$adj->product_id }}"
+                                        data-article-brand="{{ $adj->product->brand->name ?? '-' }}"
+                                        data-article-category="{{ $adj->product->category_relation->name ?? '-' }}"
+                                        data-type="{{ $adj->type }}"
+                                        data-qty="{{ number_format($adj->qty, 2) }}"
+                                        data-old-stock="{{ number_format($adj->old_stock, 0) }}"
+                                        data-new-stock="{{ number_format($adj->new_stock, 0) }}"
+                                        data-reason="{{ $adj->reason }}"
+                                        data-has-variant="{{ $vInfo['has_variant'] ? '1' : '0' }}"
+                                        data-variant-name="{{ $vInfo['name'] }}"
+                                        data-variant-size="{{ $vInfo['size'] }}"
+                                        data-variant-color="{{ $vInfo['color'] }}"
+                                        data-variant-barcode="{{ $vInfo['barcode'] }}">
+                                    <i class="fas fa-eye me-1"></i> View
+                                </button>
                             </td>
                         </tr>
                     @empty
@@ -518,6 +560,129 @@
                 </button>
             </div>
 
+        </div>
+    </div>
+</div>
+
+{{-- ══════════════════════════════════════════════════════════════
+     VIEW STOCK ADJUSTMENT & VARIANT DETAILS MODAL
+══════════════════════════════════════════════════════════════ --}}
+<div class="modal fade" id="viewAdjustmentModal" tabindex="-1" aria-labelledby="viewAdjustmentModalLabel" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered modal-lg">
+        <div class="modal-content border-0 shadow-lg" style="border-radius: 16px; overflow: hidden;">
+            <div class="modal-header bg-white px-4 py-3 border-bottom d-flex justify-content-between align-items-center">
+                <div class="d-flex align-items-center gap-2">
+                    <div class="rounded-circle d-flex align-items-center justify-content-center text-white" style="width: 38px; height: 38px; background: #4f46e5;">
+                        <i class="fas fa-sliders-h"></i>
+                    </div>
+                    <div>
+                        <h5 class="modal-title fw-bold text-dark mb-0" id="viewAdjustmentModalLabel">Stock Adjustment Details</h5>
+                        <small class="text-muted" id="viewModalRef">Ref #ADJ-00001</small>
+                    </div>
+                </div>
+                <button type="button" class="close" data-dismiss="modal" aria-label="Close" style="font-size: 1.4rem;">
+                    <span aria-hidden="true">&times;</span>
+                </button>
+            </div>
+            <div class="modal-body p-4" style="background: #f8fafc;">
+                {{-- Top 2 Summary Cards: Article Info & Variant Details --}}
+                <div class="row g-3 mb-3">
+                    {{-- Article Info Card --}}
+                    <div class="col-md-6">
+                        <div class="card h-100 border-0 shadow-sm rounded-3 bg-white p-3">
+                            <div class="text-uppercase text-secondary fw-bold small mb-2 d-flex align-items-center gap-1">
+                                <i class="fas fa-box text-primary"></i> Article Information
+                            </div>
+                            <div class="mb-2">
+                                <span class="badge bg-light text-primary border font-monospace fw-bold fs-6" id="viewArticleCode">ART-CODE</span>
+                            </div>
+                            <div class="fw-bold text-dark fs-6 mb-1" id="viewArticleName">Article Name</div>
+                            <div class="text-muted small">
+                                <span id="viewArticleBrand">Brand: -</span> | <span id="viewArticleCategory">Category: -</span>
+                            </div>
+                        </div>
+                    </div>
+
+                    {{-- Variant Details Card --}}
+                    <div class="col-md-6">
+                        <div class="card h-100 border-0 shadow-sm rounded-3 bg-white p-3" style="border-left: 4px solid #0284c7 !important;">
+                            <div class="text-uppercase text-secondary fw-bold small mb-2 d-flex align-items-center justify-content-between">
+                                <span><i class="fas fa-tags text-info me-1"></i> Variant Details</span>
+                                <span class="badge bg-info-subtle text-info border" id="viewVariantStatusBadge">Variant Item</span>
+                            </div>
+                            <div class="fw-bold text-dark mb-2" style="font-size: .95rem;" id="viewVariantName">Variant Name</div>
+                            <div class="d-flex align-items-center gap-2 flex-wrap mb-2" id="viewVariantChipsWrap">
+                                <div class="p-2 bg-light rounded-2 border flex-fill text-center">
+                                    <small class="text-muted d-block" style="font-size: 10px; font-weight: 700;">SIZE</small>
+                                    <strong class="text-dark fs-6" id="viewVariantSize">-</strong>
+                                </div>
+                                <div class="p-2 bg-light rounded-2 border flex-fill text-center">
+                                    <small class="text-muted d-block" style="font-size: 10px; font-weight: 700;">COLOR</small>
+                                    <strong class="text-primary fs-6" id="viewVariantColor">-</strong>
+                                </div>
+                                <div class="p-2 bg-light rounded-2 border flex-fill text-center" id="viewBarcodeWrap">
+                                    <small class="text-muted d-block" style="font-size: 10px; font-weight: 700;">BARCODE</small>
+                                    <strong class="text-dark font-monospace" style="font-size: 13px;" id="viewVariantBarcode">-</strong>
+                                </div>
+                            </div>
+                            <div class="text-muted small py-2" id="viewStandardNotice" style="display: none;">
+                                <i class="fas fa-info-circle me-1 text-secondary"></i> <em>This adjustment was processed on a standard article without separate variants.</em>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                {{-- Movement & Audit Information Card --}}
+                <div class="card border-0 shadow-sm rounded-3 bg-white p-3 mb-3">
+                    <div class="text-uppercase text-secondary fw-bold small mb-3 d-flex align-items-center gap-1">
+                        <i class="fas fa-exchange-alt text-success"></i> Stock Movement &amp; Audit Trail
+                    </div>
+                    <div class="row g-3">
+                        <div class="col-sm-3 col-6">
+                            <small class="text-muted d-block fw-semibold" style="font-size: 11px;">WAREHOUSE</small>
+                            <span class="badge bg-light text-dark border mt-1" style="font-size: 12px;" id="viewWarehouse">-</span>
+                        </div>
+                        <div class="col-sm-3 col-6">
+                            <small class="text-muted d-block fw-semibold" style="font-size: 11px;">ADJUSTMENT TYPE</small>
+                            <div class="mt-1" id="viewTypeBadge"><span class="badge-add"><i class="fas fa-plus me-1"></i> Add</span></div>
+                        </div>
+                        <div class="col-sm-3 col-6">
+                            <small class="text-muted d-block fw-semibold" style="font-size: 11px;">ADJUSTED QUANTITY</small>
+                            <strong class="fs-5 text-dark mt-1 d-block" id="viewQty">0.00 Pairs</strong>
+                        </div>
+                        <div class="col-sm-3 col-6">
+                            <small class="text-muted d-block fw-semibold" style="font-size: 11px;">STOCK FLOW</small>
+                            <div class="stock-flow mt-1 fs-6">
+                                <span class="stock-old text-danger" id="viewOldStock">0</span>
+                                <i class="fas fa-long-arrow-alt-right stock-arrow mx-1"></i>
+                                <span class="stock-new text-success fw-bold" id="viewNewStock">0</span>
+                            </div>
+                        </div>
+                        <div class="col-sm-6 col-12">
+                            <small class="text-muted d-block fw-semibold" style="font-size: 11px;">ADJUSTED BY</small>
+                            <span class="fw-semibold text-dark" id="viewAdjustedBy">-</span>
+                        </div>
+                        <div class="col-sm-6 col-12">
+                            <small class="text-muted d-block fw-semibold" style="font-size: 11px;">DATE &amp; TIME</small>
+                            <span class="text-dark fw-semibold" id="viewDateTime">-</span>
+                        </div>
+                    </div>
+                </div>
+
+                {{-- Reason / Remarks Card --}}
+                <div class="card border-0 shadow-sm rounded-3 bg-white p-3">
+                    <small class="text-muted d-block fw-semibold text-uppercase mb-1" style="font-size: 11px;">REASON / REMARKS</small>
+                    <div class="p-2.5 p-2 rounded bg-light border text-dark fw-semibold" style="font-size: 13px;" id="viewReason">
+                        -
+                    </div>
+                </div>
+            </div>
+            <div class="modal-footer bg-white px-4 py-3 border-top d-flex justify-content-between">
+                <button type="button" class="btn btn-outline-secondary px-4 fw-semibold" data-dismiss="modal" style="border-radius: 8px;">Close</button>
+                <button type="button" class="btn btn-primary px-4 fw-bold" onclick="window.print()" style="border-radius: 8px; background: #4f46e5; border-color: #4f46e5;">
+                    <i class="fas fa-print me-1"></i> Print Slip
+                </button>
+            </div>
         </div>
     </div>
 </div>
@@ -815,6 +980,75 @@ $(document).ready(function () {
                 Swal.fire('Error', msg, 'error');
             }
         });
+    });
+
+    // ── View Single Adjustment Details Modal ──
+    $(document).on('click', '.btn-view-adj', function () {
+        const btn = $(this);
+        const ref = btn.data('ref');
+        const date = btn.data('date');
+        const user = btn.data('user');
+        const wh = btn.data('warehouse');
+        const code = btn.data('article-code');
+        const name = btn.data('article-name');
+        const brand = btn.data('article-brand');
+        const cat = btn.data('article-category');
+        const type = btn.data('type');
+        const qty = btn.data('qty');
+        const oldStock = btn.data('old-stock');
+        const newStock = btn.data('new-stock');
+        const reason = btn.data('reason');
+        const hasVariant = String(btn.data('has-variant')) === '1';
+        const vName = btn.data('variant-name');
+        const vSize = btn.data('variant-size');
+        const vColor = btn.data('variant-color');
+        const vBarcode = btn.data('variant-barcode');
+
+        $('#viewModalRef').text('Ref #' + (ref || 'ADJ'));
+        $('#viewDateTime').text(date || '-');
+        $('#viewAdjustedBy').text(user || 'System');
+        $('#viewWarehouse').text(wh || '-');
+        $('#viewArticleCode').text(code || 'ART');
+        $('#viewArticleName').text(name || 'Article');
+        $('#viewArticleBrand').text('Brand: ' + (brand || '-'));
+        $('#viewArticleCategory').text('Category: ' + (cat || '-'));
+        $('#viewQty').text(qty + ' Pairs');
+        $('#viewOldStock').text(oldStock);
+        $('#viewNewStock').text(newStock);
+        $('#viewReason').text(reason || 'No remarks provided.');
+
+        // Badge type
+        let badgeHtml = '';
+        if (type === 'add') {
+            badgeHtml = '<span class="badge-add"><i class="fas fa-plus me-1"></i> Add (+)</span>';
+        } else if (type === 'subtract') {
+            badgeHtml = '<span class="badge-subtract"><i class="fas fa-minus me-1"></i> Deduct (-)</span>';
+        } else {
+            badgeHtml = '<span class="badge-set"><i class="fas fa-equals me-1"></i> Set (=)</span>';
+        }
+        $('#viewTypeBadge').html(badgeHtml);
+
+        if (hasVariant) {
+            $('#viewVariantStatusBadge').text('Variant Item').removeClass('bg-secondary text-white').addClass('bg-info-subtle text-info border');
+            $('#viewVariantName').text(vName || '-').show();
+            $('#viewVariantChipsWrap').show();
+            $('#viewVariantSize').text(vSize || '-');
+            $('#viewVariantColor').text(vColor || '-');
+            if (vBarcode && vBarcode !== '-') {
+                $('#viewVariantBarcode').text(vBarcode);
+                $('#viewBarcodeWrap').show();
+            } else {
+                $('#viewBarcodeWrap').hide();
+            }
+            $('#viewStandardNotice').hide();
+        } else {
+            $('#viewVariantStatusBadge').text('Standard Article').removeClass('bg-info-subtle text-info').addClass('bg-secondary text-white');
+            $('#viewVariantName').hide();
+            $('#viewVariantChipsWrap').hide();
+            $('#viewStandardNotice').show();
+        }
+
+        $('#viewAdjustmentModal').modal('show');
     });
 
 });

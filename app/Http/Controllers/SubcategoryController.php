@@ -4,9 +4,11 @@ namespace App\Http\Controllers;
 
 use App\Models\Subcategory;
 use App\Models\Category;
+use App\Models\Product;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Validator;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\Log;
 class SubcategoryController extends Controller
 {
     
@@ -87,9 +89,36 @@ public function store(Request $request)
 
     public function delete($id)
     {
-        $company = Subcategory::find($id);
-        if ($company) {
-            $company->delete();
+        $subcategory = Subcategory::find($id);
+        if (!$subcategory) {
+            $msg = [
+                'status'  => 'error',
+                'error'   => 'Subcategory Not Found',
+                'message' => 'Subcategory Not Found'
+            ];
+            if (!request()->ajax() && !request()->wantsJson()) {
+                return redirect()->route('subcategory.home')->with('error', 'Subcategory Not Found');
+            }
+            return response()->json($msg, 404);
+        }
+
+        // Check if any product is assigned to this subcategory
+        $productCount = Product::where('sub_category_id', $id)->count();
+        if ($productCount > 0) {
+            $msg = [
+                'status'  => 'error',
+                'error'   => "Cannot delete subcategory '{$subcategory->name}' because {$productCount} product(s) are assigned to it. Please reassign or delete the products first.",
+                'message' => "Cannot delete subcategory '{$subcategory->name}' because {$productCount} product(s) are assigned to it. Please reassign or delete the products first."
+            ];
+            if (!request()->ajax() && !request()->wantsJson()) {
+                return redirect()->route('subcategory.home')->with('error', $msg['message']);
+            }
+            return response()->json($msg, 422);
+        }
+
+        try {
+            $subcategory->delete();
+            session()->flash('success', 'Subcategory Deleted Successfully');
             $msg = [
                 'status'  => 'success',
                 'success' => 'Subcategory Deleted Successfully',
@@ -99,16 +128,18 @@ public function store(Request $request)
             if (!request()->ajax() && !request()->wantsJson()) {
                 return redirect()->route('subcategory.home')->with('success', 'Subcategory Deleted Successfully');
             }
-        } else {
+            return response()->json($msg);
+        } catch (\Throwable $e) {
+            Log::error('Subcategory delete error: ' . $e->getMessage());
             $msg = [
                 'status'  => 'error',
-                'error'   => 'Subcategory Not Found',
-                'message' => 'Subcategory Not Found'
+                'error'   => 'Failed to delete subcategory: ' . $e->getMessage(),
+                'message' => 'Failed to delete subcategory: ' . $e->getMessage()
             ];
             if (!request()->ajax() && !request()->wantsJson()) {
-                return redirect()->route('subcategory.home')->with('error', 'Subcategory Not Found');
+                return redirect()->route('subcategory.home')->with('error', $msg['message']);
             }
+            return response()->json($msg, 500);
         }
-        return response()->json($msg);
     }
 }

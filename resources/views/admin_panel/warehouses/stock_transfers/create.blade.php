@@ -52,6 +52,31 @@
             padding: 18px 25px;
         }
 
+        .btn-xs {
+            padding: 3px 9px;
+            font-size: 0.74rem;
+            line-height: 1.2;
+            border-radius: 20px;
+        }
+
+        .multi-size-panel {
+            background: #f8fafc;
+            border: 1px solid #e2e8f0;
+            border-radius: 8px;
+            padding: 6px 10px;
+        }
+
+        .vmodal-chip {
+            cursor: pointer;
+            transition: all 0.15s ease-in-out;
+            user-select: none;
+        }
+        .vmodal-chip.active {
+            background-color: #3b82f6 !important;
+            color: #fff !important;
+            border-color: #2563eb !important;
+        }
+
         @media (min-width: 992px) {
             .modal-xl-custom {
                 max-width: 1100px !important;
@@ -218,6 +243,11 @@
                                                 </button>
                                             </div>
                                             @if (!empty($initialVariants))
+                                                @php
+                                                    $availVars = collect($initialVariants)->filter(fn($v) => ($v['current_stock'] ?? 0) > 0);
+                                                    $totalAvailPcs = $availVars->sum('current_stock');
+                                                    $colorGroups = $availVars->groupBy('color');
+                                                @endphp
                                                 <div class="variant-pills-wrap mt-1 d-flex flex-wrap gap-1">
                                                     @foreach ($initialVariants as $v)
                                                         @if ($v['current_stock'] > 0)
@@ -227,6 +257,28 @@
                                                         @endif
                                                     @endforeach
                                                 </div>
+                                                @if ($availVars->count() > 1)
+                                                    <div class="multi-size-panel mt-2">
+                                                        <div class="d-flex align-items-center justify-content-between flex-wrap gap-1 mb-1">
+                                                            <span class="small fw-bold text-primary">
+                                                                <i class="fas fa-layer-group me-1"></i> Quick Multi-Transfer:
+                                                            </span>
+                                                            <button type="button" class="btn btn-xs btn-outline-primary btn-view-variants" title="Open multi-size selection matrix">
+                                                                <i class="fas fa-tasks me-1"></i> Multi-Select Matrix
+                                                            </button>
+                                                        </div>
+                                                        <div class="d-flex flex-wrap gap-1 align-items-center">
+                                                            <button type="button" class="btn btn-xs btn-primary btn-transfer-all-sizes text-nowrap fw-bold shadow-sm" title="Transfer all available sizes at once">
+                                                                <i class="fas fa-check-double me-1"></i> + Complete Article ({{ $totalAvailPcs }} Pcs / {{ $availVars->count() }} Sizes)
+                                                            </button>
+                                                            @foreach ($colorGroups as $col => $cVars)
+                                                                <button type="button" class="btn btn-xs btn-outline-dark btn-transfer-color-sizes text-nowrap" data-color="{{ $col }}" title="Transfer all sizes of {{ $col }}">
+                                                                    + All {{ $col }} ({{ $cVars->sum('current_stock') }} Pcs / {{ $cVars->count() }} Sizes)
+                                                                </button>
+                                                            @endforeach
+                                                        </div>
+                                                    </div>
+                                                @endif
                                             @endif
                                         </div>
                                         <input type="hidden" name="variant_key[]" class="input-variant-key">
@@ -275,16 +327,16 @@
         </div>
     </div>
 
-    <!-- Variant Breakdown Modal -->
+    <!-- Variant Breakdown & Multi-Size Modal -->
     <div class="modal fade" id="variantsModal" tabindex="-1" role="dialog" aria-hidden="true">
         <div class="modal-dialog modal-xl modal-xl-custom modal-dialog-centered modal-dialog-scrollable" role="document">
             <div class="modal-content shadow-lg border-0" style="border-radius: 16px;">
                 <div class="modal-header modal-header-variants d-flex justify-content-between align-items-center">
                     <div>
-                        <h5 class="modal-title mb-0" id="vModalTitle">
-                            <i class="fas fa-layer-group me-2"></i> Variant & Size Stock Breakdown
+                        <h5 class="modal-title mb-0 text-white" id="vModalTitle">
+                            <i class="fas fa-layer-group me-2"></i> Multiple Sizes & Variant Transfer
                         </h5>
-                        <small class="opacity-75" id="vModalSubtitle">Warehouse details</small>
+                        <small class="opacity-75 text-white" id="vModalSubtitle">Select multiple sizes or complete article to transfer at once</small>
                     </div>
                     <button type="button" class="close text-white" data-dismiss="modal" data-bs-dismiss="modal" aria-label="Close" style="opacity: 0.9; font-size: 1.5rem; background: transparent; border: none;">
                         <span aria-hidden="true">&times;</span>
@@ -299,6 +351,7 @@
                     </div>
 
                     <div id="vModalContent" style="display: none;">
+                        <!-- Product Banner -->
                         <div class="d-flex align-items-center justify-content-between p-3 bg-white rounded-3 border mb-3 flex-wrap gap-2">
                             <div class="d-flex align-items-center">
                                 <img id="vModalImg" src="" class="rounded me-3 border mr-3" style="width: 52px; height: 52px; object-fit: cover; display: none;">
@@ -313,15 +366,48 @@
                             </div>
                         </div>
 
-                        <div class="table-responsive variant-table-container" style="max-height: 440px;">
+                        <!-- Multi-Selection & Quick Filters Toolbar -->
+                        <div class="p-3 bg-light rounded-3 border mb-3">
+                            <div class="d-flex align-items-center justify-content-between flex-wrap gap-2 mb-2">
+                                <div class="d-flex align-items-center flex-wrap gap-1" id="vModalColorChips">
+                                    <span class="small fw-bold text-dark me-1"><i class="fas fa-filter text-primary me-1"></i> Filter Color:</span>
+                                    <span class="badge bg-primary text-white vmodal-chip active px-2 py-1" data-filter="all">All Sizes</span>
+                                </div>
+                                <div class="d-flex align-items-center gap-2">
+                                    <button type="button" class="btn btn-xs btn-outline-primary" id="btnModalSelectAll">
+                                        <i class="fas fa-check-square me-1"></i> Select All
+                                    </button>
+                                    <button type="button" class="btn btn-xs btn-outline-secondary" id="btnModalDeselectAll">
+                                        <i class="fas fa-square me-1"></i> Deselect All
+                                    </button>
+                                </div>
+                            </div>
+
+                            <div class="d-flex align-items-center flex-wrap gap-2 pt-2 border-top">
+                                <span class="small text-muted fw-semibold">Quick Set Transfer Qty for Selected:</span>
+                                <div class="input-group input-group-sm" style="width: 140px;">
+                                    <input type="number" class="form-control text-center" id="vModalBatchQtyInput" min="1" placeholder="Qty">
+                                    <button class="btn btn-primary" type="button" id="btnApplyBatchQty">Set</button>
+                                </div>
+                                <button type="button" class="btn btn-xs btn-outline-success" id="btnBatchMaxStock">
+                                    <i class="fas fa-layer-group me-1"></i> Fill Max Available Stock
+                                </button>
+                            </div>
+                        </div>
+
+                        <!-- Sizes Table -->
+                        <div class="table-responsive variant-table-container" style="max-height: 400px;">
                             <table class="table table-hover table-striped align-middle mb-0">
                                 <thead class="table-light sticky-top">
                                     <tr>
+                                        <th style="width: 45px;" class="text-center">
+                                            <input type="checkbox" id="vModalMasterCheck" class="form-check-input" checked title="Select All">
+                                        </th>
                                         <th class="small fw-bold">Size</th>
                                         <th class="small fw-bold">Color</th>
-                                        <th class="small fw-bold">Variant Title</th>
                                         <th class="small fw-bold">Barcode</th>
                                         <th class="small fw-bold text-center">Available Stock</th>
+                                        <th class="small fw-bold text-center" style="width: 130px;">Transfer Qty</th>
                                         <th class="small fw-bold text-end">Action</th>
                                     </tr>
                                 </thead>
@@ -332,11 +418,22 @@
                         </div>
                     </div>
                 </div>
-                <div class="modal-footer bg-light py-2 d-flex justify-content-between align-items-center">
-                    <button type="button" class="btn btn-secondary rounded-pill px-4" data-dismiss="modal" data-bs-dismiss="modal">Close</button>
-                    <button type="button" class="btn btn-outline-primary rounded-pill px-3" id="btnFillAllSizes">
-                        <i class="fas fa-plus-circle me-1"></i> Add All Available Sizes to Transfer
-                    </button>
+                <div class="modal-footer bg-light py-2 d-flex justify-content-between align-items-center flex-wrap gap-2">
+                    <div>
+                        <span class="fw-bold text-dark me-2 small text-uppercase">Transfer Selection:</span>
+                        <span class="badge bg-primary fs-6 px-3 py-2 text-white" id="vModalSelectionSummary">
+                            0 Sizes | 0 Pcs
+                        </span>
+                    </div>
+                    <div class="d-flex gap-2 flex-wrap">
+                        <button type="button" class="btn btn-secondary rounded-pill px-4" data-dismiss="modal" data-bs-dismiss="modal">Close</button>
+                        <button type="button" class="btn btn-outline-primary rounded-pill px-3" id="btnFillAllSizes">
+                            <i class="fas fa-check-double me-1"></i> Add All Available Sizes
+                        </button>
+                        <button type="button" class="btn btn-success rounded-pill px-4 fw-bold shadow-sm" id="btnAddSelectedSizes">
+                            <i class="fas fa-plus-circle me-1"></i> Add Selected Sizes to Transfer
+                        </button>
+                    </div>
                 </div>
             </div>
         </div>
@@ -349,6 +446,7 @@
     let activeRowForModal = null;
     let currentModalVariants = [];
     let currentModalProductId = null;
+    let initialVariantsData = @json($initialVariants ?? []);
 
     $(document).ready(function() {
         // Toggle Transfer to Shop
@@ -384,6 +482,22 @@
             });
         });
 
+        // Initialize first row if initial variants exist
+        if (initialVariantsData && initialVariantsData.length > 0) {
+            let firstRow = $('#product_body tr:first');
+            let pId = firstRow.find('.product-select').val();
+            if (pId) {
+                let initObj = {
+                    product_id: pId,
+                    has_variants: true,
+                    variants: initialVariantsData,
+                    total_pieces: initialVariantsData.reduce((sum, v) => sum + (parseFloat(v.current_stock) || 0), 0)
+                };
+                firstRow.data('variantsData', initObj);
+                populateVariantDropdownAndPills(firstRow, initObj, '');
+            }
+        }
+
         // Add New Row
         $('#add_row_btn').on('click', function() {
             addNewRow();
@@ -399,7 +513,7 @@
                 let tr = $(this).closest('tr');
                 tr.find('.product-select').val('');
                 tr.find('.variant-select').html('<option value="">Select Product First</option>').prop('disabled', true);
-                tr.find('.variant-pills-wrap').remove();
+                tr.find('.variant-pills-wrap, .multi-size-panel').remove();
                 tr.find('.btn-view-variants').hide();
                 tr.find('.stock-display').val('');
                 tr.find('.quantity-input').val('').prop('disabled', true);
@@ -416,7 +530,7 @@
 
             if (!productId) {
                 row.find('.variant-select').html('<option value="">Select Product First</option>').prop('disabled', true);
-                row.find('.variant-pills-wrap').remove();
+                row.find('.variant-pills-wrap, .multi-size-panel').remove();
                 row.find('.btn-view-variants').hide();
                 row.find('.stock-display').val('');
                 row.find('.quantity-input').val('').prop('disabled', true);
@@ -437,53 +551,14 @@
 
             let vSelect = row.find('.variant-select');
             vSelect.html('<option value="">Loading sizes & stock...</option>').prop('disabled', true);
-            row.find('.variant-pills-wrap').remove();
+            row.find('.variant-pills-wrap, .multi-size-panel').remove();
 
             $.ajax({
                 url: "{{ route('stock_transfers.product-variants') }}",
                 data: { warehouse_id: whId, product_id: productId },
                 success: function(res) {
-                    vSelect.empty();
                     row.data('variantsData', res);
-
-                    if (res.has_variants && res.variants && res.variants.length > 0) {
-                        vSelect.prop('disabled', false);
-                        vSelect.append('<option value="">-- Choose Size / Variant --</option>');
-
-                        let pillsHtml = '<div class="variant-pills-wrap mt-1 d-flex flex-wrap gap-1">';
-                        res.variants.forEach(function(v) {
-                            let label = `Size: ${v.size} | Color: ${v.color} (${v.current_stock} Pcs in WH)`;
-                            let opt = $(`<option value="${v.variant_key}" data-stock="${v.current_stock}" data-size="${v.size}" data-color="${v.color}">${label}</option>`);
-                            opt.data('stock', v.current_stock);
-                            opt.data('size', v.size);
-                            opt.data('color', v.color);
-                            if (v.current_stock <= 0) {
-                                opt.attr('disabled', true).css('color', '#94a3b8');
-                            }
-                            vSelect.append(opt);
-
-                            if (v.current_stock > 0) {
-                                pillsHtml += `<span class="badge badge-light border text-dark pill-size me-1 mb-1 p-1" style="cursor:pointer; font-size: 0.76rem;" data-key="${v.variant_key}" title="Click to select Size ${v.size}">Size <b>${v.size}</b> (${v.color}): <span class="text-success fw-bold">${v.current_stock}</span></span>`;
-                            }
-                        });
-                        pillsHtml += '</div>';
-                        row.find('.variant-container').append(pillsHtml);
-
-                        row.find('.btn-view-variants').show();
-                        row.find('.stock-display').val('');
-                        row.find('.quantity-input').val('').prop('disabled', true);
-                    } else {
-                        // Standard product without variants
-                        vSelect.append('<option value="" data-stock="' + res.total_pieces + '" data-size="-" data-color="-">Standard Product (No Size/Variant)</option>');
-                        vSelect.prop('disabled', true);
-                        row.find('.btn-view-variants').hide();
-
-                        row.find('.input-variant-key').val('');
-                        row.find('.input-size').val('-');
-                        row.find('.input-color').val('-');
-                        row.find('.stock-display').val(res.total_pieces + ' Pcs');
-                        row.find('.quantity-input').prop('disabled', false).attr('max', res.total_pieces).focus();
-                    }
+                    populateVariantDropdownAndPills(row, res, '');
                 },
                 error: function(xhr) {
                     vSelect.html('<option value="">Error loading variants</option>');
@@ -515,7 +590,10 @@
                 row.find('.input-size').val(size || '-');
                 row.find('.input-color').val(color || '-');
                 row.find('.stock-display').val(stock + ' Pcs');
-                row.find('.quantity-input').prop('disabled', false).attr('max', stock).focus();
+                row.find('.quantity-input').prop('disabled', false).attr('max', stock);
+                if (!row.find('.quantity-input').val() || parseFloat(row.find('.quantity-input').val()) <= 0) {
+                    row.find('.quantity-input').val(stock > 0 ? stock : 1);
+                }
 
                 // Highlight active pill
                 row.find('.pill-size').removeClass('badge-primary text-white').addClass('badge-light text-dark');
@@ -557,7 +635,7 @@
             calculateTotalQuantity();
         });
 
-        // Open Breakdown Modal from Row
+        // Open Breakdown Modal from Row button
         $(document).on('click', '.btn-view-variants', function() {
             activeRowForModal = $(this).closest('tr');
             let productId = activeRowForModal.find('.product-select').val();
@@ -565,41 +643,214 @@
             let whName = $('#from_warehouse_id option:selected').text();
             let prodName = activeRowForModal.find('.product-select option:selected').text();
 
-            if (!productId || !whId) return;
+            if (!productId || !whId) {
+                Swal.fire('Notice', 'Please select a warehouse and product first.', 'info');
+                return;
+            }
 
             openBreakdownModal(productId, whId, prodName, whName);
         });
 
-        // Fill All Sizes into Transfer from Breakdown Modal
+        // Quick Transfer: Complete Article (All Sizes & Colors) from row panel
+        $(document).on('click', '.btn-transfer-all-sizes', function() {
+            let row = $(this).closest('tr');
+            let pId = row.find('.product-select').val();
+            let variantsData = row.data('variantsData');
+
+            if (!variantsData || !variantsData.variants) return;
+
+            let inStockVars = variantsData.variants.filter(v => parseFloat(v.current_stock) > 0);
+            if (inStockVars.length === 0) {
+                Swal.fire('No Stock', 'No sizes have available stock for this article in this warehouse.', 'warning');
+                return;
+            }
+
+            let items = inStockVars.map(v => ({
+                variant_key: v.variant_key,
+                size: v.size,
+                color: v.color,
+                current_stock: parseFloat(v.current_stock),
+                transferQty: parseFloat(v.current_stock)
+            }));
+
+            insertVariantsToTable(pId, items, row);
+        });
+
+        // Quick Transfer: All Sizes of a Specific Color from row panel
+        $(document).on('click', '.btn-transfer-color-sizes', function() {
+            let row = $(this).closest('tr');
+            let pId = row.find('.product-select').val();
+            let color = $(this).data('color');
+            let variantsData = row.data('variantsData');
+
+            if (!variantsData || !variantsData.variants) return;
+
+            let colorVars = variantsData.variants.filter(v => (v.color == color || (!v.color && color == 'Standard')) && parseFloat(v.current_stock) > 0);
+            if (colorVars.length === 0) {
+                Swal.fire('No Stock', `No sizes in color "${color}" have available stock.`, 'warning');
+                return;
+            }
+
+            let items = colorVars.map(v => ({
+                variant_key: v.variant_key,
+                size: v.size,
+                color: v.color,
+                current_stock: parseFloat(v.current_stock),
+                transferQty: parseFloat(v.current_stock)
+            }));
+
+            insertVariantsToTable(pId, items, row);
+        });
+
+        // Modal: Add All Available Sizes button
         $('#btnFillAllSizes').on('click', function() {
             if (!currentModalVariants || currentModalVariants.length === 0 || !currentModalProductId) return;
 
-            let availableVariants = currentModalVariants.filter(v => v.current_stock > 0);
+            let availableVariants = currentModalVariants.filter(v => parseFloat(v.current_stock) > 0);
             if (availableVariants.length === 0) {
                 Swal.fire('No Stock', 'None of the sizes for this product have available stock.', 'warning');
                 return;
             }
 
-            // Populate the active row with the first available variant
-            let firstV = availableVariants[0];
-            if (activeRowForModal) {
-                activeRowForModal.find('.product-select').val(currentModalProductId);
-                activeRowForModal.find('.variant-select').val(firstV.variant_key).trigger('change');
-            }
+            let items = availableVariants.map(v => ({
+                variant_key: v.variant_key,
+                size: v.size,
+                color: v.color,
+                current_stock: parseFloat(v.current_stock),
+                transferQty: parseFloat(v.current_stock)
+            }));
 
-            // Create new rows for the remaining variants
-            for (let i = 1; i < availableVariants.length; i++) {
-                let v = availableVariants[i];
-                let newRow = addNewRow();
-                newRow.find('.product-select').val(currentModalProductId).trigger('change');
-                setTimeout((function(targetRow, variantKey) {
-                    return function() {
-                        targetRow.find('.variant-select').val(variantKey).trigger('change');
-                    };
-                })(newRow, v.variant_key), 400);
-            }
-
+            insertVariantsToTable(currentModalProductId, items, activeRowForModal);
             $('#variantsModal').modal('hide');
+        });
+
+        // Modal: Add Selected Sizes button
+        $('#btnAddSelectedSizes').on('click', function() {
+            if (!currentModalProductId) return;
+
+            let selectedItems = [];
+            $('#vModalTableBody tr').each(function() {
+                let chk = $(this).find('.vmodal-row-check');
+                if (chk.is(':checked') && !chk.is(':disabled')) {
+                    let vKey = chk.data('key');
+                    let size = chk.data('size');
+                    let color = chk.data('color');
+                    let stock = parseFloat(chk.data('stock')) || 0;
+                    let qtyInput = $(this).find('.vmodal-row-qty');
+                    let qty = parseFloat(qtyInput.val()) || stock;
+                    if (qty > stock) qty = stock;
+                    if (qty <= 0) qty = 1;
+
+                    selectedItems.push({
+                        variant_key: vKey,
+                        size: size,
+                        color: color,
+                        current_stock: stock,
+                        transferQty: qty
+                    });
+                }
+            });
+
+            if (selectedItems.length === 0) {
+                Swal.fire('Select Sizes', 'Please check at least one size variant to transfer.', 'warning');
+                return;
+            }
+
+            insertVariantsToTable(currentModalProductId, selectedItems, activeRowForModal);
+            $('#variantsModal').modal('hide');
+        });
+
+        // Modal: Filter by Color Chips
+        $(document).on('click', '.vmodal-chip', function() {
+            $('.vmodal-chip').removeClass('active bg-primary text-white').addClass('bg-white text-dark');
+            $(this).addClass('active bg-primary text-white').removeClass('bg-white text-dark');
+
+            let filterColor = $(this).data('filter');
+            if (filterColor === 'all') {
+                $('#vModalTableBody tr').show();
+            } else {
+                $('#vModalTableBody tr').each(function() {
+                    let rowColor = $(this).data('color');
+                    if (rowColor == filterColor) {
+                        $(this).show();
+                    } else {
+                        $(this).hide();
+                    }
+                });
+            }
+            updateModalSelectionSummary();
+        });
+
+        // Modal: Master Checkbox Toggle
+        $('#vModalMasterCheck').on('change', function() {
+            let isChecked = $(this).is(':checked');
+            $('#vModalTableBody tr:visible').each(function() {
+                let chk = $(this).find('.vmodal-row-check');
+                if (!chk.is(':disabled')) {
+                    chk.prop('checked', isChecked);
+                }
+            });
+            updateModalSelectionSummary();
+        });
+
+        // Modal: Select All button
+        $('#btnModalSelectAll').on('click', function() {
+            $('#vModalTableBody tr:visible').each(function() {
+                let chk = $(this).find('.vmodal-row-check');
+                if (!chk.is(':disabled')) {
+                    chk.prop('checked', true);
+                }
+            });
+            $('#vModalMasterCheck').prop('checked', true);
+            updateModalSelectionSummary();
+        });
+
+        // Modal: Deselect All button
+        $('#btnModalDeselectAll').on('click', function() {
+            $('#vModalTableBody tr:visible').each(function() {
+                let chk = $(this).find('.vmodal-row-check');
+                if (!chk.is(':disabled')) {
+                    chk.prop('checked', false);
+                }
+            });
+            $('#vModalMasterCheck').prop('checked', false);
+            updateModalSelectionSummary();
+        });
+
+        // Modal: Batch Apply Quantity
+        $('#btnApplyBatchQty').on('click', function() {
+            let batchVal = parseFloat($('#vModalBatchQtyInput').val());
+            if (!batchVal || batchVal <= 0) {
+                Swal.fire('Invalid Quantity', 'Please enter a valid quantity greater than 0.', 'warning');
+                return;
+            }
+
+            $('#vModalTableBody tr').each(function() {
+                let chk = $(this).find('.vmodal-row-check');
+                if (chk.is(':checked') && !chk.is(':disabled')) {
+                    let stock = parseFloat(chk.data('stock')) || 0;
+                    let targetQty = Math.min(batchVal, stock);
+                    $(this).find('.vmodal-row-qty').val(targetQty);
+                }
+            });
+            updateModalSelectionSummary();
+        });
+
+        // Modal: Batch Fill Max Available Stock
+        $('#btnBatchMaxStock').on('click', function() {
+            $('#vModalTableBody tr').each(function() {
+                let chk = $(this).find('.vmodal-row-check');
+                if (chk.is(':checked') && !chk.is(':disabled')) {
+                    let stock = parseFloat(chk.data('stock')) || 0;
+                    $(this).find('.vmodal-row-qty').val(stock);
+                }
+            });
+            updateModalSelectionSummary();
+        });
+
+        // Modal: Individual row checkbox or qty change
+        $(document).on('change', '.vmodal-row-check, .vmodal-row-qty', function() {
+            updateModalSelectionSummary();
         });
 
         // Form Submission Validation
@@ -657,6 +908,255 @@
             }
         });
     });
+
+    // Populate variant select, size pills, and multi-size action buttons
+    function populateVariantDropdownAndPills(row, res, selectedKey) {
+        let vSelect = row.find('.variant-select');
+        vSelect.empty();
+        row.find('.variant-pills-wrap, .multi-size-panel').remove();
+
+        if (res.has_variants && res.variants && res.variants.length > 0) {
+            vSelect.prop('disabled', false);
+            vSelect.append('<option value="">-- Choose Size / Variant --</option>');
+
+            let pillsHtml = '<div class="variant-pills-wrap mt-1 d-flex flex-wrap gap-1">';
+            let availableVariants = [];
+            let colorMap = {};
+
+            res.variants.forEach(function(v) {
+                let stock = parseFloat(v.current_stock) || 0;
+                let label = `Size: ${v.size} | Color: ${v.color} (${stock} Pcs in WH)`;
+                let opt = $(`<option value="${v.variant_key}">${label}</option>`);
+                opt.data('stock', stock);
+                opt.data('size', v.size);
+                opt.data('color', v.color);
+
+                if (stock <= 0) {
+                    opt.attr('disabled', true).css('color', '#94a3b8');
+                } else {
+                    availableVariants.push(v);
+                    let col = v.color || 'Standard';
+                    if (!colorMap[col]) colorMap[col] = [];
+                    colorMap[col].push(v);
+                }
+
+                if (selectedKey && v.variant_key === selectedKey) {
+                    opt.prop('selected', true);
+                }
+
+                vSelect.append(opt);
+
+                if (stock > 0) {
+                    let isSelected = (selectedKey && v.variant_key === selectedKey);
+                    let badgeClass = isSelected ? 'badge-primary text-white' : 'badge-light text-dark';
+                    let textClass = isSelected ? 'text-white' : 'text-success';
+                    pillsHtml += `<span class="badge ${badgeClass} border pill-size me-1 mb-1 p-1" style="cursor:pointer; font-size: 0.76rem;" data-key="${v.variant_key}" title="Click to select Size ${v.size}">Size <b>${v.size}</b> (${v.color}): <span class="${textClass} fw-bold">${stock}</span></span>`;
+                }
+            });
+            pillsHtml += '</div>';
+
+            // Multi-Size Action Bar for Quick Bulk Transfers
+            if (availableVariants.length > 1) {
+                let totalAvailPieces = availableVariants.reduce((sum, v) => sum + (parseFloat(v.current_stock) || 0), 0);
+                let multiActionsHtml = `
+                    <div class="multi-size-panel mt-2">
+                        <div class="d-flex align-items-center justify-content-between flex-wrap gap-1 mb-1">
+                            <span class="small fw-bold text-primary">
+                                <i class="fas fa-layer-group me-1"></i> Quick Multi-Transfer:
+                            </span>
+                            <button type="button" class="btn btn-xs btn-outline-primary btn-view-variants" title="Open multi-size selection matrix">
+                                <i class="fas fa-tasks me-1"></i> Multi-Select Matrix
+                            </button>
+                        </div>
+                        <div class="d-flex flex-wrap gap-1 align-items-center">
+                            <button type="button" class="btn btn-xs btn-primary btn-transfer-all-sizes text-nowrap fw-bold shadow-sm" title="Transfer all available sizes at once">
+                                <i class="fas fa-check-double me-1"></i> + Complete Article (${totalAvailPieces} Pcs / ${availableVariants.length} Sizes)
+                            </button>`;
+
+                let colors = Object.keys(colorMap);
+                colors.forEach(function(col) {
+                    let colVars = colorMap[col];
+                    let colPieces = colVars.reduce((sum, v) => sum + (parseFloat(v.current_stock) || 0), 0);
+                    multiActionsHtml += `
+                        <button type="button" class="btn btn-xs btn-outline-dark btn-transfer-color-sizes text-nowrap" data-color="${col}" title="Transfer all sizes of ${col}">
+                            + All ${col} (${colPieces} Pcs / ${colVars.length} Sizes)
+                        </button>
+                    `;
+                });
+
+                multiActionsHtml += `</div></div>`;
+                pillsHtml += multiActionsHtml;
+            }
+
+            row.find('.variant-container').append(pillsHtml);
+            row.find('.btn-view-variants').show();
+
+            if (selectedKey) {
+                let matched = res.variants.find(v => v.variant_key === selectedKey);
+                if (matched) {
+                    let s = parseFloat(matched.current_stock) || 0;
+                    row.find('.input-variant-key').val(matched.variant_key);
+                    row.find('.input-size').val(matched.size || '-');
+                    row.find('.input-color').val(matched.color || '-');
+                    row.find('.stock-display').val(s + ' Pcs');
+                    row.find('.quantity-input').prop('disabled', false).attr('max', s);
+                    if (!row.find('.quantity-input').val() || parseFloat(row.find('.quantity-input').val()) <= 0) {
+                        row.find('.quantity-input').val(s > 0 ? s : 1);
+                    }
+                }
+            } else {
+                row.find('.stock-display').val('');
+                row.find('.quantity-input').val('').prop('disabled', true);
+            }
+        } else {
+            // Standard product without variants
+            vSelect.append('<option value="" data-stock="' + res.total_pieces + '" data-size="-" data-color="-">Standard Product (No Size/Variant)</option>');
+            vSelect.prop('disabled', true);
+            row.find('.btn-view-variants').hide();
+
+            row.find('.input-variant-key').val('');
+            row.find('.input-size').val('-');
+            row.find('.input-color').val('-');
+            row.find('.stock-display').val((res.total_pieces || 0) + ' Pcs');
+            row.find('.quantity-input').prop('disabled', false).attr('max', res.total_pieces || 0);
+            if (!row.find('.quantity-input').val()) {
+                row.find('.quantity-input').val(Math.min(1, res.total_pieces || 1));
+            }
+        }
+    }
+
+    // Insert multiple variant rows into table smoothly without redundant AJAX calls
+    function insertVariantsToTable(productId, variantsWithQty, sourceRow) {
+        if (!variantsWithQty || variantsWithQty.length === 0) return;
+
+        let variantsData = (sourceRow && sourceRow.data('variantsData')) ? sourceRow.data('variantsData') : null;
+        if (!variantsData && currentModalVariants && currentModalVariants.length > 0) {
+            variantsData = {
+                product_id: productId,
+                has_variants: true,
+                variants: currentModalVariants,
+                total_pieces: currentModalVariants.reduce((s, v) => s + (parseFloat(v.current_stock) || 0), 0)
+            };
+        }
+
+        // Check which variants already exist in the table for this product
+        let existingRowsMap = {};
+        $('#product_body tr').each(function() {
+            let row = $(this);
+            let p = row.find('.product-select').val();
+            let k = row.find('.input-variant-key').val();
+            if (p == productId && k) {
+                existingRowsMap[k] = row;
+            }
+        });
+
+        // Determine if sourceRow can be reused
+        let canReuseSourceRow = false;
+        if (sourceRow && sourceRow.length > 0) {
+            let currentPId = sourceRow.find('.product-select').val();
+            let currentVKey = sourceRow.find('.variant-select').val();
+            let currentQty = sourceRow.find('.quantity-input').val();
+            if (!currentPId || (currentPId == productId && (!currentVKey || !currentQty))) {
+                canReuseSourceRow = true;
+            }
+        }
+
+        let addedCount = 0;
+        let updatedCount = 0;
+
+        variantsWithQty.forEach(function(item) {
+            let vKey = item.variant_key;
+            let qty = item.transferQty !== undefined ? item.transferQty : item.current_stock;
+
+            if (existingRowsMap[vKey]) {
+                // Update existing row
+                let existingRow = existingRowsMap[vKey];
+                existingRow.find('.quantity-input').val(qty);
+                existingRow.addClass('table-info');
+                setTimeout(() => existingRow.removeClass('table-info'), 1500);
+                updatedCount++;
+            } else if (canReuseSourceRow) {
+                // Populate source row with this variant
+                sourceRow.find('.product-select').val(productId);
+                if (variantsData) {
+                    sourceRow.data('variantsData', variantsData);
+                    populateVariantDropdownAndPills(sourceRow, variantsData, vKey);
+                }
+                sourceRow.find('.quantity-input').val(qty);
+                canReuseSourceRow = false; // Used once
+                addedCount++;
+            } else {
+                // Create brand new row
+                let newRow = createRowWithVariant(productId, item, qty, variantsData);
+                $('#product_body').append(newRow);
+                addedCount++;
+            }
+        });
+
+        updateRowCounter();
+        calculateTotalQuantity();
+
+        if (window.Swal) {
+            Swal.fire({
+                toast: true,
+                position: 'top-end',
+                icon: 'success',
+                title: `Transferred: ${addedCount} sizes added` + (updatedCount > 0 ? `, ${updatedCount} updated` : '') + '!',
+                showConfirmButton: false,
+                timer: 2200
+            });
+        }
+    }
+
+    function createRowWithVariant(productId, variant, transferQty, variantsData) {
+        let optionsHtml = buildProductOptionsHtml(productId);
+        let stock = parseFloat(variant.current_stock) || 0;
+        let qty = transferQty !== undefined ? transferQty : stock;
+
+        let newRow = $(`
+            <tr class="product_row">
+                <td>
+                    <select name="product_id[]" class="form-control form-select product-select" required>
+                        ${optionsHtml}
+                    </select>
+                </td>
+                <td>
+                    <div class="variant-container">
+                        <div class="d-flex align-items-center gap-2">
+                            <select class="form-control form-select variant-select">
+                                <option value="">Loading sizes...</option>
+                            </select>
+                            <button type="button" class="btn btn-sm btn-outline-primary text-nowrap rounded-pill px-2 py-1 btn-view-variants" style="font-size: 0.78rem;" title="View all size stocks for this product in this warehouse">
+                                <i class="fas fa-layer-group"></i> Breakdown
+                            </button>
+                        </div>
+                    </div>
+                    <input type="hidden" name="variant_key[]" class="input-variant-key" value="${variant.variant_key || ''}">
+                    <input type="hidden" name="size[]" class="input-size" value="${variant.size || ''}">
+                    <input type="hidden" name="color[]" class="input-color" value="${variant.color || ''}">
+                </td>
+                <td class="text-center">
+                    <input type="text" class="form-control text-center fw-bold text-success stock-display" value="${stock} Pcs" readonly>
+                </td>
+                <td class="text-center">
+                    <input type="number" name="quantity[]" class="form-control text-center fw-bold quantity-input" min="1" max="${stock}" value="${qty}" required>
+                    <div class="invalid-feedback text-danger small mt-1 error-msg" style="display:none;"></div>
+                </td>
+                <td class="text-end">
+                    <button type="button" class="btn btn-sm btn-icon btn-outline-danger rounded-circle remove-row" title="Remove Item">
+                        <i class="fas fa-times"></i>
+                    </button>
+                </td>
+            </tr>
+        `);
+
+        if (variantsData) {
+            newRow.data('variantsData', variantsData);
+            populateVariantDropdownAndPills(newRow, variantsData, variant.variant_key);
+        }
+
+        return newRow;
+    }
 
     function buildProductOptionsHtml(currentVal) {
         if (!availableProducts || availableProducts.length === 0) {
@@ -746,7 +1246,7 @@
         let firstRow = $('#product_body tr:first');
         firstRow.find('.product-select').html('<option value="">Select Source Warehouse First</option>');
         firstRow.find('.variant-select').html('<option value="">Select Product First</option>').prop('disabled', true);
-        firstRow.find('.variant-pills-wrap').remove();
+        firstRow.find('.variant-pills-wrap, .multi-size-panel').remove();
         firstRow.find('.btn-view-variants').hide();
         firstRow.find('.stock-display').val('');
         firstRow.find('.quantity-input').val('').prop('disabled', true);
@@ -773,8 +1273,8 @@
         currentModalProductId = productId;
         $('#vModalProductName').text(productName);
         $('#vModalWhName').text('Source Warehouse: ' + warehouseName);
-        $('#vModalTitle').html(`<i class="fas fa-layer-group me-2"></i> ${productName} - Size Breakdown`);
-        $('#vModalSubtitle').text(`Stock in ${warehouseName}`);
+        $('#vModalTitle').html(`<i class="fas fa-layer-group me-2"></i> ${productName} - Size Breakdown & Multi-Transfer`);
+        $('#vModalSubtitle').text(`Available stock in ${warehouseName}`);
 
         $('#vModalLoader').show();
         $('#vModalContent').hide();
@@ -799,30 +1299,55 @@
                 let tbody = $('#vModalTableBody');
                 tbody.empty();
 
+                // Setup Color filter chips
+                let colorChipsWrap = $('#vModalColorChips');
+                colorChipsWrap.html('<span class="small fw-bold text-dark me-1"><i class="fas fa-filter text-primary me-1"></i> Filter Color:</span><span class="badge bg-primary text-white vmodal-chip active px-2 py-1" data-filter="all">All Sizes</span>');
+
+                let colorsFound = {};
+
                 if (res.variants && res.variants.length > 0) {
                     res.variants.forEach(function(v) {
-                        let stockBadge = v.current_stock > 0 
-                            ? `<span class="badge badge-success px-3 py-1 fs-6">${v.current_stock} Pcs</span>`
+                        let stock = parseFloat(v.current_stock) || 0;
+                        let col = v.color || 'Standard';
+                        colorsFound[col] = (colorsFound[col] || 0) + stock;
+
+                        let isAvailable = stock > 0;
+                        let stockBadge = isAvailable
+                            ? `<span class="badge badge-success px-3 py-1 fs-6">${stock} Pcs</span>`
                             : `<span class="badge badge-danger px-3 py-1">0 Pcs (Out of Stock)</span>`;
 
-                        let actionBtn = v.current_stock > 0
-                            ? `<button type="button" class="btn btn-sm btn-primary rounded-pill px-3 fw-bold btn-select-variant-from-modal" data-variant-key="${v.variant_key}">Select Size</button>`
+                        let actionBtn = isAvailable
+                            ? `<button type="button" class="btn btn-sm btn-primary rounded-pill px-3 fw-bold btn-select-variant-from-modal" data-variant-key="${v.variant_key}">Select</button>`
                             : `<button type="button" class="btn btn-sm btn-secondary rounded-pill px-3" disabled>Out of Stock</button>`;
 
                         let tr = `
-                            <tr>
+                            <tr data-color="${col}">
+                                <td class="text-center">
+                                    <input type="checkbox" class="form-check-input vmodal-row-check" data-key="${v.variant_key}" data-size="${v.size}" data-color="${v.color}" data-stock="${stock}" ${isAvailable ? 'checked' : 'disabled'}>
+                                </td>
                                 <td><span class="badge badge-dark size-badge">Size ${v.size}</span></td>
                                 <td><span class="badge badge-secondary border">${v.color}</span></td>
-                                <td class="fw-semibold text-dark">${v.name}</td>
                                 <td><code>${v.barcode || '--'}</code></td>
                                 <td class="text-center">${stockBadge}</td>
+                                <td class="text-center">
+                                    <input type="number" class="form-control form-control-sm text-center fw-bold vmodal-row-qty" style="width: 85px; margin: 0 auto;" min="1" max="${stock}" value="${stock > 0 ? stock : 0}" ${isAvailable ? '' : 'disabled'}>
+                                </td>
                                 <td class="text-end">${actionBtn}</td>
                             </tr>
                         `;
                         tbody.append(tr);
                     });
+
+                    // Add color chips
+                    Object.keys(colorsFound).forEach(function(c) {
+                        let totalColPcs = colorsFound[c];
+                        colorChipsWrap.append(`<span class="badge bg-white text-dark border vmodal-chip px-2 py-1 ms-1" data-filter="${c}">${c} (${totalColPcs} Pcs)</span>`);
+                    });
+
+                    updateModalSelectionSummary();
                 } else {
-                    tbody.html('<tr><td colspan="6" class="text-center py-4 text-muted">No variants found for this product.</td></tr>');
+                    tbody.html('<tr><td colspan="7" class="text-center py-4 text-muted">No variants found for this product.</td></tr>');
+                    $('#vModalSelectionSummary').text('0 Sizes | 0 Pcs');
                 }
             },
             error: function() {
@@ -831,11 +1356,38 @@
         });
     }
 
-    // Select Size from Modal
+    function updateModalSelectionSummary() {
+        let count = 0;
+        let pieces = 0;
+
+        $('#vModalTableBody tr').each(function() {
+            let chk = $(this).find('.vmodal-row-check');
+            if (chk.is(':checked') && !chk.is(':disabled')) {
+                count++;
+                let qty = parseFloat($(this).find('.vmodal-row-qty').val()) || 0;
+                pieces += qty;
+            }
+        });
+
+        $('#vModalSelectionSummary').text(`${count} Sizes | ${pieces} Pcs`);
+        $('#btnAddSelectedSizes').html(`<i class="fas fa-plus-circle me-1"></i> Add Selected Sizes (${count})`);
+    }
+
+    // Select single size from modal
     $(document).on('click', '.btn-select-variant-from-modal', function() {
         let vKey = $(this).data('variant-key');
-        if (activeRowForModal && vKey) {
-            activeRowForModal.find('.variant-select').val(vKey).trigger('change');
+        let row = $(this).closest('tr');
+        let qty = parseFloat(row.find('.vmodal-row-qty').val()) || 1;
+        let matched = currentModalVariants.find(v => v.variant_key === vKey);
+
+        if (matched) {
+            insertVariantsToTable(currentModalProductId, [{
+                variant_key: matched.variant_key,
+                size: matched.size,
+                color: matched.color,
+                current_stock: parseFloat(matched.current_stock) || 0,
+                transferQty: qty
+            }], activeRowForModal);
             $('#variantsModal').modal('hide');
         }
     });

@@ -2,7 +2,7 @@
 
 @section('content')
 <style>
-    /* Standardized Sale Report Pattern Styling */
+    /* Standardized Report Pattern Styling */
     .sale-report-container {
         padding: 10px 14px;
         background: #f1f5f9;
@@ -46,6 +46,80 @@
         line-height: 1.2;
     }
 
+    /* POS-STYLE QUICK FILTERS BAR */
+    .pos-filters-bar {
+        background: #ffffff;
+        border: 1px solid #e2e8f0;
+        border-radius: 10px;
+        padding: 8px 12px;
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        flex-wrap: wrap;
+        box-shadow: 0 1px 3px rgba(0,0,0,0.03);
+        margin-bottom: 8px;
+    }
+    .pos-filter-group {
+        display: inline-flex;
+        align-items: center;
+        position: relative;
+    }
+    .pos-filter-select {
+        border-radius: 8px;
+        border: 1px solid #cbd5e1;
+        font-weight: 600;
+        font-size: 12px;
+        padding: 6px 10px;
+        background-color: #f8fafc;
+        color: #334155;
+        height: 34px;
+        min-width: 120px;
+        cursor: pointer;
+        outline: none;
+        transition: all 0.15s ease;
+    }
+    .pos-filter-select:hover {
+        border-color: #94a3b8;
+        background-color: #ffffff;
+    }
+    .pos-filter-select:focus {
+        border-color: #4f46e5;
+        box-shadow: 0 0 0 2px rgba(79, 70, 229, 0.15);
+        background-color: #ffffff;
+    }
+    .pos-filter-select.active-filter {
+        background-color: #eef2ff !important;
+        border-color: #4f46e5 !important;
+        color: #4338ca !important;
+        font-weight: 700 !important;
+    }
+    .btn-reset-filters {
+        padding: 5px 12px;
+        font-size: 12px;
+        font-weight: 600;
+        border-radius: 8px;
+        border: 1px solid #cbd5e1;
+        background: #ffffff;
+        color: #475569;
+        height: 34px;
+        cursor: pointer;
+        transition: all 0.15s;
+        display: inline-flex;
+        align-items: center;
+        gap: 5px;
+    }
+    .btn-reset-filters:hover {
+        background: #f1f5f9;
+        color: #0f172a;
+    }
+    .filter-count-badge {
+        font-size: 12px;
+        font-weight: 600;
+        color: #64748b;
+        margin-left: auto;
+        white-space: nowrap;
+    }
+
     /* Mobile Cards Styling */
     .mob-card {
         border-radius: 12px;
@@ -72,8 +146,8 @@
 
     /* Table Styling with Sticky Header */
     .sale-table-wrap {
-        height: calc(100vh - 250px);
-        max-height: calc(100vh - 250px);
+        height: calc(100vh - 270px);
+        max-height: calc(100vh - 270px);
         min-height: 380px;
         overflow-y: auto;
         border: 1px solid #cbd5e1;
@@ -102,6 +176,18 @@
         .no-print, header, .sidebar, .navbar, footer { display: none !important; }
         .sale-report-container { padding: 0 !important; background: #fff !important; }
         .card { border: 1px solid #dee2e6 !important; box-shadow: none !important; margin-bottom: 10px !important; }
+        .sale-table-wrap {
+            height: auto !important;
+            max-height: none !important;
+            overflow: visible !important;
+            border: none !important;
+        }
+        .report-table thead th {
+            background-color: #1e293b !important;
+            color: #ffffff !important;
+            -webkit-print-color-adjust: exact;
+            print-color-adjust: exact;
+        }
     }
 </style>
 
@@ -114,83 +200,206 @@
         $outOfStockCount = $rows->where('onhand_qty', '<=', 0)->count();
     @endphp
 
-    {{-- DESKTOP FILTER HEADER CARD (d-none d-md-block Standard Pattern) --}}
+    {{-- TOP ACTION HEADER CARD (Desktop) --}}
     <div class="card border-0 shadow-sm mb-2 no-print d-none d-md-block" style="border-radius: 10px;">
         <div class="card-body py-2 px-3">
-            <div class="d-flex align-items-center justify-content-between flex-wrap gap-3">
-                
+            <div class="d-flex align-items-center justify-content-between flex-wrap gap-2">
                 {{-- Left Title --}}
-                <div class="d-flex align-items-center me-3">
+                <div class="d-flex align-items-center">
                     <span class="fw-bold text-dark fs-6 text-nowrap" style="letter-spacing: -0.2px;">
                         <i class="fas fa-warehouse text-primary me-2"></i>Inventory On-Hand Report
                     </span>
                 </div>
 
-                {{-- Search Input --}}
-                <div class="flex-grow-1" style="min-width: 250px; max-width: 400px; margin-right: 14px;">
-                    <div class="position-relative">
-                        <i class="fas fa-search position-absolute text-muted" style="left: 12px; top: 50%; transform: translateY(-50%); font-size: 12px; pointer-events: none;"></i>
-                        <input type="text" class="form-control form-control-sm searchOnhandInput" placeholder="Search Code / Name / Brand / UOM…" style="height: 34px; font-size: .80rem; border-radius: 6px; padding-left: 34px; border: 1px solid #cbd5e1;">
-                    </div>
-                </div>
-
-                {{-- Action Buttons with Spacing --}}
-                <div class="d-flex align-items-center ms-auto" style="gap: 10px !important;">
-                    <button type="button" class="btn btn-light border btn-sm px-3 fw-bold text-secondary d-inline-flex align-items-center btnResetTrigger" style="height: 34px; border-radius: 6px; font-size: .78rem; margin-right: 8px !important;">
-                        <i class="fas fa-undo me-1"></i> Reset
-                    </button>
-                    <button type="button" class="btn btn-outline-success btn-sm px-3 fw-bold d-inline-flex align-items-center btnExportExcel" style="height: 34px; border-radius: 6px; font-size: .78rem; margin-right: 8px !important;">
+                {{-- Action Buttons --}}
+                <div class="d-flex align-items-center ms-auto" style="gap: 8px !important;">
+                    <button type="button" class="btn btn-outline-success btn-sm px-3 fw-bold d-inline-flex align-items-center btnExportExcel" style="height: 32px; border-radius: 6px; font-size: .78rem;">
                         <i class="fas fa-file-excel me-1"></i> Excel
                     </button>
-                    <button type="button" class="btn btn-outline-secondary btn-sm px-3 fw-bold d-inline-flex align-items-center btnPrintReport" style="height: 34px; border-radius: 6px; font-size: .78rem; margin-right: 8px !important;">
+                    <button type="button" class="btn btn-outline-secondary btn-sm px-3 fw-bold d-inline-flex align-items-center btnPrintReport" style="height: 32px; border-radius: 6px; font-size: .78rem;">
                         <i class="fas fa-print me-1"></i> Print
                     </button>
-                    <a href="{{ route('product') }}" class="btn btn-primary btn-sm px-3 fw-bold d-inline-flex align-items-center" style="height: 34px; border-radius: 6px; font-size: .78rem;">
-                        <i class="fas fa-arrow-left me-1"></i> Back to Products
+                    <a href="{{ route('product') }}" class="btn btn-primary btn-sm px-3 fw-bold d-inline-flex align-items-center" style="height: 32px; border-radius: 6px; font-size: .78rem;">
+                        <i class="fas fa-arrow-left me-1"></i> Products
                     </a>
                 </div>
             </div>
         </div>
     </div>
 
-    {{-- MOBILE FILTER HEADER CARD (d-md-none With Top Margin) --}}
+    {{-- POS-STYLE QUICK FILTERS BAR (Desktop) --}}
+    <div class="pos-filters-bar no-print d-none d-md-flex">
+        {{-- 1. Warehouse Filter (Server-side Form) --}}
+        <form id="onhandWhFormDesk" method="GET" action="{{ route('reports.onhand') }}" class="m-0 p-0">
+            <div class="pos-filter-group">
+                <select name="warehouse_id" id="filterWarehouse" class="pos-filter-select {{ ($warehouseId && $warehouseId !== 'all') ? 'active-filter' : '' }}" onchange="document.getElementById('onhandWhFormDesk').submit();" title="Filter by Warehouse">
+                    <option value="all">Warehouse (All)</option>
+                    @foreach($warehouses as $wh)
+                        <option value="{{ $wh->id }}" {{ $warehouseId == $wh->id ? 'selected' : '' }}>{{ $wh->warehouse_name }}</option>
+                    @endforeach
+                </select>
+            </div>
+        </form>
+
+        {{-- 2. Category Filter (Client-side Instant) --}}
+        <div class="pos-filter-group">
+            <select id="filterCategory" class="pos-filter-select" title="Filter by Category">
+                <option value="">Category (All)</option>
+                @foreach($categories as $cat)
+                    <option value="{{ $cat->id }}">{{ $cat->name }}</option>
+                @endforeach
+            </select>
+        </div>
+
+        {{-- 3. Brand Filter (Client-side Instant) --}}
+        <div class="pos-filter-group">
+            <select id="filterBrand" class="pos-filter-select" title="Filter by Brand">
+                <option value="">Brand (All)</option>
+                @foreach($brands as $br)
+                    <option value="{{ $br->id }}">{{ $br->name }}</option>
+                @endforeach
+            </select>
+        </div>
+
+        {{-- 4. Color Filter (Client-side Instant) --}}
+        <div class="pos-filter-group">
+            <select id="filterColor" class="pos-filter-select" title="Filter by Color">
+                <option value="">Color (All)</option>
+                @foreach($allColors as $col)
+                    <option value="{{ $col }}">{{ $col }}</option>
+                @endforeach
+            </select>
+        </div>
+
+        {{-- 5. Size Filter (Client-side Instant) --}}
+        <div class="pos-filter-group">
+            <select id="filterSize" class="pos-filter-select" title="Filter by Size">
+                <option value="">Size (All)</option>
+                @foreach($allSizes as $sz)
+                    <option value="{{ $sz }}">Size: {{ $sz }}</option>
+                @endforeach
+            </select>
+        </div>
+
+        {{-- 6. Stock Status Filter (Client-side Instant) --}}
+        <div class="pos-filter-group">
+            <select id="filterStatus" class="pos-filter-select" title="Filter by Stock Status">
+                <option value="">Stock (All)</option>
+                <option value="in">In Stock (> 0)</option>
+                <option value="low">Low Stock (≤ Alert)</option>
+                <option value="out">Out of Stock (0)</option>
+            </select>
+        </div>
+
+        {{-- 7. Real-time Search Box --}}
+        <div style="flex: 1; min-width: 180px; max-width: 280px;">
+            <div class="position-relative">
+                <i class="fas fa-search position-absolute text-muted" style="left: 10px; top: 50%; transform: translateY(-50%); font-size: 11px; pointer-events: none;"></i>
+                <input type="text" id="filterSearch" class="form-control form-control-sm searchOnhandInput" placeholder="Search Code / Name / Brand…" style="height: 34px; font-size: 12px; border-radius: 8px; padding-left: 28px; border: 1px solid #cbd5e1; background: #f8fafc;">
+            </div>
+        </div>
+
+        {{-- 8. Reset Button --}}
+        <button type="button" class="btn-reset-filters" id="btnResetFilters" title="Reset all filters">
+            <i class="fas fa-rotate-left"></i> Reset
+        </button>
+
+        {{-- 9. Live Item Count Badge --}}
+        <div class="filter-count-badge">
+            Showing <strong id="filteredCount" class="text-primary">{{ count($rows) }}</strong> / {{ count($rows) }} items
+        </div>
+    </div>
+
+    {{-- MOBILE FILTER HEADER CARD (d-md-none) --}}
     <div class="card border-0 shadow-sm mb-3 no-print d-md-none mt-2" style="border-radius: 12px;">
         <div class="card-body p-3">
-            <div class="row g-2">
-                <div class="col-12 mb-1 d-flex justify-content-between align-items-center">
-                    <span class="fw-bold text-dark fs-6">
-                        <i class="fas fa-warehouse text-primary me-2"></i>Inventory On-Hand
-                    </span>
-                    <a href="{{ route('product') }}" class="btn btn-outline-secondary btn-sm" style="font-size: 11px;">
-                        <i class="fas fa-arrow-left me-1"></i> Back
-                    </a>
-                </div>
+            <div class="d-flex justify-content-between align-items-center mb-2">
+                <span class="fw-bold text-dark fs-6">
+                    <i class="fas fa-warehouse text-primary me-2"></i>Inventory On-Hand
+                </span>
+                <a href="{{ route('product') }}" class="btn btn-outline-secondary btn-sm" style="font-size: 11px;">
+                    <i class="fas fa-arrow-left me-1"></i> Back
+                </a>
+            </div>
 
-                {{-- Search Input --}}
-                <div class="col-12 mb-2">
-                    <label class="form-label mb-1 fw-bold text-secondary" style="font-size: 11px;">Search Inventory</label>
-                    <input type="text" class="form-control form-control-sm searchOnhandInput" placeholder="Search Code / Name / Brand / UOM…" style="font-size: 11px; height: 34px; border-radius: 6px; border: 1px solid #cbd5e1;">
-                </div>
+            {{-- Mobile Filters Form --}}
+            <form id="onhandWhFormMob" method="GET" action="{{ route('reports.onhand') }}" class="mb-2">
+                <label class="form-label mb-1 fw-bold text-secondary" style="font-size: 11px;">Warehouse</label>
+                <select name="warehouse_id" class="form-select form-select-sm" onchange="document.getElementById('onhandWhFormMob').submit();" style="font-size: 11px; height: 34px; border-radius: 6px;">
+                    <option value="all">Warehouse (All)</option>
+                    @foreach($warehouses as $wh)
+                        <option value="{{ $wh->id }}" {{ $warehouseId == $wh->id ? 'selected' : '' }}>{{ $wh->warehouse_name }}</option>
+                    @endforeach
+                </select>
+            </form>
 
-                {{-- Action Buttons Row --}}
+            <div class="row g-2 mb-2">
+                <div class="col-6">
+                    <label class="form-label mb-0 fw-bold text-secondary" style="font-size: 10px;">Category</label>
+                    <select id="filterCategoryMob" class="form-select form-select-sm" style="font-size: 11px; height: 32px;">
+                        <option value="">Category (All)</option>
+                        @foreach($categories as $cat)
+                            <option value="{{ $cat->id }}">{{ $cat->name }}</option>
+                        @endforeach
+                    </select>
+                </div>
+                <div class="col-6">
+                    <label class="form-label mb-0 fw-bold text-secondary" style="font-size: 10px;">Brand</label>
+                    <select id="filterBrandMob" class="form-select form-select-sm" style="font-size: 11px; height: 32px;">
+                        <option value="">Brand (All)</option>
+                        @foreach($brands as $br)
+                            <option value="{{ $br->id }}">{{ $br->name }}</option>
+                        @endforeach
+                    </select>
+                </div>
+                <div class="col-6">
+                    <label class="form-label mb-0 fw-bold text-secondary" style="font-size: 10px;">Color</label>
+                    <select id="filterColorMob" class="form-select form-select-sm" style="font-size: 11px; height: 32px;">
+                        <option value="">Color (All)</option>
+                        @foreach($allColors as $col)
+                            <option value="{{ $col }}">{{ $col }}</option>
+                        @endforeach
+                    </select>
+                </div>
+                <div class="col-6">
+                    <label class="form-label mb-0 fw-bold text-secondary" style="font-size: 10px;">Size</label>
+                    <select id="filterSizeMob" class="form-select form-select-sm" style="font-size: 11px; height: 32px;">
+                        <option value="">Size (All)</option>
+                        @foreach($allSizes as $sz)
+                            <option value="{{ $sz }}">{{ $sz }}</option>
+                        @endforeach
+                    </select>
+                </div>
                 <div class="col-12">
-                    <div class="d-flex align-items-center justify-content-center gap-2 pt-1" style="gap: 10px !important;">
-                        <button type="button" class="btn btn-light border btn-sm flex-fill fw-bold text-secondary btnResetTrigger" style="font-size: 11px; margin-right: 8px !important;">
-                            <i class="fas fa-undo me-1"></i> Reset
-                        </button>
-                        <button type="button" class="btn btn-outline-success btn-sm flex-fill fw-bold btnExportExcel" style="font-size: 11px; margin-right: 8px !important;">
-                            <i class="fas fa-file-excel me-1"></i> Excel
-                        </button>
-                        <button type="button" class="btn btn-outline-secondary btn-sm flex-fill fw-bold btnPrintReport" style="font-size: 11px;">
-                            <i class="fas fa-print me-1"></i> Print
-                        </button>
-                    </div>
+                    <label class="form-label mb-0 fw-bold text-secondary" style="font-size: 10px;">Stock Status</label>
+                    <select id="filterStatusMob" class="form-select form-select-sm" style="font-size: 11px; height: 32px;">
+                        <option value="">Stock (All)</option>
+                        <option value="in">In Stock (> 0)</option>
+                        <option value="low">Low Stock (≤ Alert)</option>
+                        <option value="out">Out of Stock (0)</option>
+                    </select>
                 </div>
+                <div class="col-12">
+                    <input type="text" id="filterSearchMob" class="form-control form-control-sm searchOnhandInput" placeholder="Search Code / Name / Brand…" style="font-size: 11px; height: 34px;">
+                </div>
+            </div>
+
+            {{-- Action Buttons Row Mobile --}}
+            <div class="d-flex align-items-center justify-content-center gap-2 pt-1">
+                <button type="button" class="btn btn-light border btn-sm flex-fill fw-bold text-secondary btn-reset-filters" style="font-size: 11px; justify-content: center;">
+                    <i class="fas fa-undo me-1"></i> Reset
+                </button>
+                <button type="button" class="btn btn-outline-success btn-sm flex-fill fw-bold btnExportExcel" style="font-size: 11px;">
+                    <i class="fas fa-file-excel me-1"></i> Excel
+                </button>
+                <button type="button" class="btn btn-outline-secondary btn-sm flex-fill fw-bold btnPrintReport" style="font-size: 11px;">
+                    <i class="fas fa-print me-1"></i> Print
+                </button>
             </div>
         </div>
     </div>
 
-    {{-- DESKTOP SUMMARY METRIC PILL BAR (d-none d-md-block) --}}
+    {{-- SUMMARY METRIC PILL BAR (Desktop) --}}
     <div class="card border-0 shadow-sm mb-2 d-none d-md-block" style="border-radius: 10px; background: #ffffff;">
         <div class="card-body p-2">
             <div class="summary-pill-bar">
@@ -255,11 +464,12 @@
                     <thead>
                         <tr>
                             <th class="text-center" style="width: 40px;">#</th>
-                            <th style="width: 130px;">CODE</th>
+                            <th style="width: 120px;">CODE</th>
                             <th>ITEM NAME</th>
-                            <th style="width: 150px;">BRAND</th>
-                            <th style="width: 100px;">UOM</th>
-                            <th class="text-end" style="width: 130px;">ON-HAND QTY</th>
+                            <th style="width: 140px;">CATEGORY</th>
+                            <th style="width: 130px;">BRAND</th>
+                            <th style="width: 80px;">UOM</th>
+                            <th class="text-end" style="width: 120px;">ON-HAND QTY</th>
                             <th class="text-center" style="width: 110px;">STATUS</th>
                         </tr>
                     </thead>
@@ -268,29 +478,53 @@
                             @php
                                 $qtyVal = rtrim(rtrim(number_format($r->onhand_qty, 3, '.', ''), '0'), '.');
                                 $qtyNum = (float)$r->onhand_qty;
+                                $alertLimit = (float)($r->alert_quantity ?? 10);
+                                $statusKey = $qtyNum <= 0 ? 'out' : ($qtyNum <= $alertLimit ? 'low' : 'in');
                             @endphp
-                            <tr data-search="{{ strtolower($r->item_code . ' ' . $r->item_name . ' ' . $r->brand_name . ' ' . $r->unit_name) }}">
+                            <tr class="onhand-item-row"
+                                data-name="{{ strtolower($r->item_name) }}"
+                                data-code="{{ strtolower($r->item_code) }}"
+                                data-category-id="{{ $r->category_id }}"
+                                data-brand-id="{{ $r->brand_id }}"
+                                data-colors="{{ implode(',', $r->colors_list ?? []) }}"
+                                data-sizes="{{ implode(',', $r->sizes_list ?? []) }}"
+                                data-stock-status="{{ $statusKey }}"
+                                data-search="{{ strtolower($r->item_code . ' ' . $r->item_name . ' ' . $r->brand_name . ' ' . $r->category_name . ' ' . $r->unit_name . ' ' . implode(' ', $r->colors_list ?? []) . ' ' . implode(' ', $r->sizes_list ?? [])) }}">
                                 <td class="text-center text-muted fw-bold">{{ $i + 1 }}</td>
                                 <td><span class="font-monospace text-primary fw-bold">{{ $r->item_code }}</span></td>
-                                <td class="fw-semibold text-dark">{{ $r->item_name }}</td>
-                                <td class="text-muted">{{ $r->brand_name ?? '-' }}</td>
-                                <td><span class="badge bg-light text-dark border">{{ $r->unit_name ?? '-' }}</span></td>
+                                <td>
+                                    <div class="fw-semibold text-dark">{{ $r->item_name }}</div>
+                                    @if(!empty($r->colors_list) || !empty($r->sizes_list))
+                                        <small class="text-muted" style="font-size: 10.5px;">
+                                            @if(!empty($r->sizes_list)) Sizes: {{ implode(', ', $r->sizes_list) }} @endif
+                                            @if(!empty($r->colors_list)) | Colors: {{ implode(', ', $r->colors_list) }} @endif
+                                        </small>
+                                    @endif
+                                </td>
+                                <td class="text-muted">{{ $r->category_name ?: '-' }}</td>
+                                <td class="text-muted">{{ $r->brand_name ?: '-' }}</td>
+                                <td><span class="badge bg-light text-dark border">{{ $r->unit_name ?: '-' }}</span></td>
                                 <td class="text-end fw-bold {{ $qtyNum > 0 ? 'text-success' : 'text-danger' }}">
                                     {{ $qtyVal }}
                                 </td>
                                 <td class="text-center">
-                                    @if($r->is_part)
-                                        <span class="badge bg-info text-white">Part</span>
-                                    @elseif($r->is_assembled)
-                                        <span class="badge bg-primary text-white">Assembled</span>
+                                    @if($qtyNum <= 0)
+                                        <span class="badge bg-danger-subtle text-danger border border-danger-subtle px-2 py-1">Out of Stock</span>
+                                    @elseif($qtyNum <= $alertLimit)
+                                        <span class="badge bg-warning-subtle text-warning border border-warning-subtle px-2 py-1">Low Stock</span>
                                     @else
-                                        <span class="badge bg-secondary text-white">Simple</span>
+                                        <span class="badge bg-success-subtle text-success border border-success-subtle px-2 py-1">In Stock</span>
                                     @endif
                                 </td>
                             </tr>
                         @empty
-                            <tr><td colspan="7" class="text-center text-muted py-4">No Inventory Data Found</td></tr>
+                            <tr id="emptyRow"><td colspan="8" class="text-center text-muted py-4">No Inventory Data Found</td></tr>
                         @endforelse
+                        <tr id="noFilterMatchRow" style="display: none;">
+                            <td colspan="8" class="text-center text-muted py-4">
+                                <i class="fas fa-search me-1"></i> No products match the selected filters.
+                            </td>
+                        </tr>
                     </tbody>
                 </table>
             </div>
@@ -303,26 +537,38 @@
             @php
                 $qtyVal = rtrim(rtrim(number_format($r->onhand_qty, 3, '.', ''), '0'), '.');
                 $qtyNum = (float)$r->onhand_qty;
+                $alertLimit = (float)($r->alert_quantity ?? 10);
+                $statusKey = $qtyNum <= 0 ? 'out' : ($qtyNum <= $alertLimit ? 'low' : 'in');
             @endphp
-            <div class="mob-card p-2.5 p-2 mb-2 mob-onhand-card" data-search="{{ strtolower($r->item_code . ' ' . $r->item_name . ' ' . $r->brand_name . ' ' . $r->unit_name) }}">
+            <div class="mob-card p-2.5 p-2 mb-2 mob-onhand-card"
+                 data-name="{{ strtolower($r->item_name) }}"
+                 data-code="{{ strtolower($r->item_code) }}"
+                 data-category-id="{{ $r->category_id }}"
+                 data-brand-id="{{ $r->brand_id }}"
+                 data-colors="{{ implode(',', $r->colors_list ?? []) }}"
+                 data-sizes="{{ implode(',', $r->sizes_list ?? []) }}"
+                 data-stock-status="{{ $statusKey }}"
+                 data-search="{{ strtolower($r->item_code . ' ' . $r->item_name . ' ' . $r->brand_name . ' ' . $r->category_name . ' ' . $r->unit_name . ' ' . implode(' ', $r->colors_list ?? []) . ' ' . implode(' ', $r->sizes_list ?? [])) }}">
                 <div class="d-flex justify-content-between align-items-center mb-1">
                     <div class="d-flex align-items-center gap-1">
                         <span class="badge bg-light text-muted border" style="font-size: 10px;">#{{ $i + 1 }}</span>
                         <span class="badge bg-light text-primary border font-monospace fw-bold" style="font-size: 11px;">{{ $r->item_code }}</span>
                     </div>
                     <div>
-                        @if($r->is_part)
-                            <span class="badge bg-info text-white" style="font-size: 10px;">Part</span>
-                        @elseif($r->is_assembled)
-                            <span class="badge bg-primary text-white" style="font-size: 10px;">Assembled</span>
+                        @if($qtyNum <= 0)
+                            <span class="badge bg-danger-subtle text-danger border border-danger-subtle px-1.5 py-0.5" style="font-size: 10px;">Out of Stock</span>
+                        @elseif($qtyNum <= $alertLimit)
+                            <span class="badge bg-warning-subtle text-warning border border-warning-subtle px-1.5 py-0.5" style="font-size: 10px;">Low Stock</span>
                         @else
-                            <span class="badge bg-secondary text-white" style="font-size: 10px;">Simple</span>
+                            <span class="badge bg-success-subtle text-success border border-success-subtle px-1.5 py-0.5" style="font-size: 10px;">In Stock</span>
                         @endif
                     </div>
                 </div>
                 <div class="mb-1">
                     <strong class="text-dark d-block" style="font-size: 12.5px; line-height: 1.2;">{{ $r->item_name }}</strong>
-                    <small class="text-muted" style="font-size: 11px;">Brand: {{ $r->brand_name ?? '-' }} | UOM: {{ $r->unit_name ?? '-' }}</small>
+                    <small class="text-muted" style="font-size: 11px;">
+                        Cat: {{ $r->category_name ?: '-' }} | Brand: {{ $r->brand_name ?: '-' }} | UOM: {{ $r->unit_name ?: '-' }}
+                    </small>
                 </div>
                 <div class="border-top pt-2 mt-1">
                     <div class="d-flex justify-content-between align-items-center" style="font-size: 11px;">
@@ -339,6 +585,12 @@
                 </div>
             </div>
         @endforelse
+        <div id="mobNoFilterMatch" class="card border-0 shadow-sm rounded-3 text-center py-4 bg-white" style="display: none;">
+            <div class="card-body py-4 text-muted">
+                <i class="fas fa-search fa-2x mb-2 text-secondary"></i>
+                <p class="small fw-bold mb-0">No products match the selected filters.</p>
+            </div>
+        </div>
     </div>
 
 </div>
@@ -348,27 +600,134 @@
 <script>
     $(document).ready(function() {
         
-        // Real-time Search Handler for Desktop & Mobile
-        $('.searchOnhandInput').on('input', function() {
-            let val = $(this).val().toLowerCase().trim();
-            $('.searchOnhandInput').val($(this).val()); // sync input value
+        // Instant Live POS-Style Filtering Logic
+        function applyFilters() {
+            let term     = ($('#filterSearch').val() || $('#filterSearchMob').val() || '').toLowerCase().trim();
+            let catId    = $('#filterCategory').val() || $('#filterCategoryMob').val() || '';
+            let brandId  = $('#filterBrand').val() || $('#filterBrandMob').val() || '';
+            let color    = ($('#filterColor').val() || $('#filterColorMob').val() || '').toUpperCase();
+            let size     = ($('#filterSize').val() || $('#filterSizeMob').val() || '').toUpperCase();
+            let status   = $('#filterStatus').val() || $('#filterStatusMob').val() || '';
 
-            // Desktop Table Filter
-            $('#onhandTable tbody tr').each(function() {
-                let searchStr = $(this).attr('data-search') || $(this).text().toLowerCase();
-                $(this).toggle(searchStr.indexOf(val) > -1);
+            // Toggle active-filter class on desktop selects
+            $('#filterCategory').toggleClass('active-filter', !!catId);
+            $('#filterBrand').toggleClass('active-filter', !!brandId);
+            $('#filterColor').toggleClass('active-filter', !!color);
+            $('#filterSize').toggleClass('active-filter', !!size);
+            $('#filterStatus').toggleClass('active-filter', !!status);
+
+            let visibleCount = 0;
+
+            // Filter Desktop Table Rows
+            $('.onhand-item-row').each(function() {
+                let row = $(this);
+                let name = row.data('name') || '';
+                let code = row.data('code') || '';
+                let rowCatId = (row.data('category-id') || '').toString();
+                let rowBrandId = (row.data('brand-id') || '').toString();
+                let rowColors = (row.data('colors') || '').toString().toUpperCase().split(',').map(s => s.trim()).filter(Boolean);
+                let rowSizes = (row.data('sizes') || '').toString().toUpperCase().split(',').map(s => s.trim()).filter(Boolean);
+                let rowStatus = row.data('stock-status') || '';
+                let searchStr = row.data('search') || (code + ' ' + name);
+
+                let matchSearch = !term || searchStr.indexOf(term) > -1;
+                let matchCat    = !catId || rowCatId === catId;
+                let matchBrand  = !brandId || rowBrandId === brandId;
+                let matchColor  = !color || rowColors.includes(color);
+                let matchSize   = !size || rowSizes.includes(size);
+                let matchStatus = !status || rowStatus === status;
+
+                if (matchSearch && matchCat && matchBrand && matchColor && matchSize && matchStatus) {
+                    row.show();
+                    visibleCount++;
+                } else {
+                    row.hide();
+                }
             });
 
-            // Mobile Cards Filter
+            // Filter Mobile Cards
             $('.mob-onhand-card').each(function() {
-                let searchStr = $(this).attr('data-search') || $(this).text().toLowerCase();
-                $(this).toggle(searchStr.indexOf(val) > -1);
+                let card = $(this);
+                let name = card.data('name') || '';
+                let code = card.data('code') || '';
+                let cardCatId = (card.data('category-id') || '').toString();
+                let cardBrandId = (card.data('brand-id') || '').toString();
+                let cardColors = (card.data('colors') || '').toString().toUpperCase().split(',').map(s => s.trim()).filter(Boolean);
+                let cardSizes = (card.data('sizes') || '').toString().toUpperCase().split(',').map(s => s.trim()).filter(Boolean);
+                let cardStatus = card.data('stock-status') || '';
+                let searchStr = card.data('search') || (code + ' ' + name);
+
+                let matchSearch = !term || searchStr.indexOf(term) > -1;
+                let matchCat    = !catId || cardCatId === catId;
+                let matchBrand  = !brandId || cardBrandId === brandId;
+                let matchColor  = !color || cardColors.includes(color);
+                let matchSize   = !size || cardSizes.includes(size);
+                let matchStatus = !status || cardStatus === status;
+
+                if (matchSearch && matchCat && matchBrand && matchColor && matchSize && matchStatus) {
+                    card.show();
+                } else {
+                    card.hide();
+                }
             });
+
+            // Update visible count and empty state rows
+            $('#filteredCount').text(visibleCount);
+            if (visibleCount === 0 && $('.onhand-item-row').length > 0) {
+                $('#noFilterMatchRow').show();
+                $('#mobNoFilterMatch').show();
+            } else {
+                $('#noFilterMatchRow').hide();
+                $('#mobNoFilterMatch').hide();
+            }
+        }
+
+        // Event bindings for instant filtering
+        $('#filterSearch, #filterSearchMob').on('input', function() {
+            let val = $(this).val();
+            $('#filterSearch, #filterSearchMob').val(val);
+            applyFilters();
+        });
+
+        $('#filterCategory, #filterCategoryMob').on('change', function() {
+            let val = $(this).val();
+            $('#filterCategory, #filterCategoryMob').val(val);
+            applyFilters();
+        });
+
+        $('#filterBrand, #filterBrandMob').on('change', function() {
+            let val = $(this).val();
+            $('#filterBrand, #filterBrandMob').val(val);
+            applyFilters();
+        });
+
+        $('#filterColor, #filterColorMob').on('change', function() {
+            let val = $(this).val();
+            $('#filterColor, #filterColorMob').val(val);
+            applyFilters();
+        });
+
+        $('#filterSize, #filterSizeMob').on('change', function() {
+            let val = $(this).val();
+            $('#filterSize, #filterSizeMob').val(val);
+            applyFilters();
+        });
+
+        $('#filterStatus, #filterStatusMob').on('change', function() {
+            let val = $(this).val();
+            $('#filterStatus, #filterStatusMob').val(val);
+            applyFilters();
         });
 
         // Reset Handler
-        $('.btnResetTrigger').on('click', function() {
-            $('.searchOnhandInput').val('').trigger('input');
+        $('#btnResetFilters, .btn-reset-filters').on('click', function() {
+            $('#filterSearch, #filterSearchMob').val('');
+            $('#filterCategory, #filterCategoryMob').val('');
+            $('#filterBrand, #filterBrandMob').val('');
+            $('#filterColor, #filterColorMob').val('');
+            $('#filterSize, #filterSizeMob').val('');
+            $('#filterStatus, #filterStatusMob').val('');
+            applyFilters();
         });
 
         // Print Handler
@@ -376,23 +735,32 @@
             window.print();
         });
 
-        // Export Excel CSV Handler
+        // Export Excel CSV Handler (Exports filtered rows)
         $('.btnExportExcel').on('click', function() {
             let csv = [];
-            csv.push(['#', 'Code', 'Item Name', 'Brand', 'UOM', 'On-Hand Qty', 'Status'].join(','));
+            let whName = $('#filterWarehouse option:selected').text().trim() || 'All Warehouses';
+            csv.push(['"Young Fashion - Inventory On-Hand Report"'].join(','));
+            csv.push(['"Warehouse: ' + whName.replace(/"/g, '""') + '"'].join(','));
+            csv.push([]);
+            csv.push(['"#"','"Code"','"Item Name"','"Category"','"Brand"','"UOM"','"On-Hand Qty"','"Status"'].join(','));
             
-            $('#onhandTable tbody tr').each(function() {
+            let exportIndex = 1;
+            $('#onhandTable tbody tr.onhand-item-row').each(function() {
                 if ($(this).is(':visible')) {
                     let row = [];
-                    $(this).find('td').each(function(idx) {
-                        let text = $(this).text().trim().replace(/,/g, '').replace(/\n/g, ' ');
-                        row.push('"' + text + '"');
-                    });
-                    if (row.length > 1) csv.push(row.join(','));
+                    row.push('"' + exportIndex++ + '"');
+                    row.push('"' + $(this).find('td:nth-child(2)').text().trim().replace(/"/g, '""') + '"');
+                    row.push('"' + $(this).find('td:nth-child(3) .text-dark').text().trim().replace(/"/g, '""') + '"');
+                    row.push('"' + $(this).find('td:nth-child(4)').text().trim().replace(/"/g, '""') + '"');
+                    row.push('"' + $(this).find('td:nth-child(5)').text().trim().replace(/"/g, '""') + '"');
+                    row.push('"' + $(this).find('td:nth-child(6)').text().trim().replace(/"/g, '""') + '"');
+                    row.push('"' + $(this).find('td:nth-child(7)').text().trim().replace(/"/g, '""') + '"');
+                    row.push('"' + $(this).find('td:nth-child(8)').text().trim().replace(/"/g, '""') + '"');
+                    csv.push(row.join(','));
                 }
             });
 
-            let blob = new Blob([csv.join('\n')], { type: 'text/csv;charset=utf-8;' });
+            let blob = new Blob([csv.join('\r\n')], { type: 'text/csv;charset=utf-8;' });
             let link = document.createElement('a');
             link.href = URL.createObjectURL(blob);
             link.download = 'Inventory_Onhand_Report.csv';

@@ -1,10 +1,15 @@
 <?php
 
 namespace App\Http\Controllers;
+
 use App\Models\Category;
+use App\Models\Subcategory;
+use App\Models\Product;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Validator;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Log;
 class CategoryController extends Controller
 {
     
@@ -90,9 +95,62 @@ class CategoryController extends Controller
 
     public function delete($id)
     {
-        $company = Category::find($id);
-        if ($company) {
-            $company->delete();
+        $category = Category::find($id);
+        if (!$category) {
+            $msg = [
+                'status'  => 'error',
+                'error'   => 'Category Not Found',
+                'message' => 'Category Not Found'
+            ];
+            if (!request()->ajax() && !request()->wantsJson()) {
+                return redirect()->route('Category.home')->with('error', 'Category Not Found');
+            }
+            return response()->json($msg, 404);
+        }
+
+        // Check if any product is assigned to this category directly
+        $productCount = Product::where('category_id', $id)->count();
+        if ($productCount > 0) {
+            $msg = [
+                'status'  => 'error',
+                'error'   => "Cannot delete category '{$category->name}' because {$productCount} product(s) are assigned to it. Please reassign or delete the products first.",
+                'message' => "Cannot delete category '{$category->name}' because {$productCount} product(s) are assigned to it. Please reassign or delete the products first."
+            ];
+            if (!request()->ajax() && !request()->wantsJson()) {
+                return redirect()->route('Category.home')->with('error', $msg['message']);
+            }
+            return response()->json($msg, 422);
+        }
+
+        // Check if any subcategory under this category is assigned to products
+        $subcatIds = Subcategory::where('category_id', $id)->pluck('id');
+        if ($subcatIds->isNotEmpty()) {
+            $subcatProductCount = Product::whereIn('sub_category_id', $subcatIds)->count();
+            if ($subcatProductCount > 0) {
+                $msg = [
+                    'status'  => 'error',
+                    'error'   => "Cannot delete category '{$category->name}' because its subcategories are assigned to {$subcatProductCount} product(s). Please reassign or delete the products first.",
+                    'message' => "Cannot delete category '{$category->name}' because its subcategories are assigned to {$subcatProductCount} product(s). Please reassign or delete the products first."
+                ];
+                if (!request()->ajax() && !request()->wantsJson()) {
+                    return redirect()->route('Category.home')->with('error', $msg['message']);
+                }
+                return response()->json($msg, 422);
+            }
+        }
+
+        DB::beginTransaction();
+        try {
+            // Delete child subcategories
+            Subcategory::where('category_id', $id)->delete();
+
+            // Delete the category
+            $category->delete();
+
+            DB::commit();
+
+            session()->flash('success', 'Category Deleted Successfully');
+
             $msg = [
                 'status'  => 'success',
                 'success' => 'Category Deleted Successfully',
@@ -102,17 +160,20 @@ class CategoryController extends Controller
             if (!request()->ajax() && !request()->wantsJson()) {
                 return redirect()->route('Category.home')->with('success', 'Category Deleted Successfully');
             }
-        } else {
+            return response()->json($msg);
+        } catch (\Throwable $e) {
+            DB::rollBack();
+            Log::error('Category delete error: ' . $e->getMessage());
             $msg = [
                 'status'  => 'error',
-                'error'   => 'Category Not Found',
-                'message' => 'Category Not Found'
+                'error'   => 'Failed to delete category: ' . $e->getMessage(),
+                'message' => 'Failed to delete category: ' . $e->getMessage()
             ];
             if (!request()->ajax() && !request()->wantsJson()) {
-                return redirect()->route('Category.home')->with('error', 'Category Not Found');
+                return redirect()->route('Category.home')->with('error', $msg['message']);
             }
+            return response()->json($msg, 500);
         }
-        return response()->json($msg);
     }
    
      

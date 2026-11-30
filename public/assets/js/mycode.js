@@ -39,16 +39,51 @@ function yourFunction(url,method) {
                      },
             success: function(response) {
                 if (response['reload'] != undefined) {
-                    showAlert("Success", response.success, "success");
-                    window.location.reload();
-                }
-                if (response['redirect'] != undefined) {
-                    showAlert("Success", response.success, "success");
-                    window.location.href = response['redirect'];
+                    Swal.fire({
+                        title: "Deleted!",
+                        text: response.success || response.message || "Deleted Successfully",
+                        icon: "success",
+                        showConfirmButton: true,
+                        confirmButtonText: "OK",
+                        confirmButtonColor: "#4f46e5",
+                        timer: 2000,
+                        timerProgressBar: true
+                    }).then(() => {
+                        window.location.reload();
+                    });
+                } else if (response['redirect'] != undefined) {
+                    Swal.fire({
+                        title: "Deleted!",
+                        text: response.success || response.message || "Deleted Successfully",
+                        icon: "success",
+                        showConfirmButton: true,
+                        confirmButtonText: "OK",
+                        confirmButtonColor: "#4f46e5",
+                        timer: 2000,
+                        timerProgressBar: true
+                    }).then(() => {
+                        window.location.href = response['redirect'];
+                    });
+                } else if (response['status'] === 'error') {
+                    Swal.fire({
+                        title: "Error!",
+                        text: response.message || response.error || "Cannot delete item",
+                        icon: "error",
+                        confirmButtonColor: "#4f46e5"
+                    });
                 }
             },
             error: function(xhr, status, error) {
-                // Handle errors
+                var errorMsg = "Something went wrong while deleting.";
+                if (xhr.responseJSON && (xhr.responseJSON.message || xhr.responseJSON.error)) {
+                    errorMsg = xhr.responseJSON.message || xhr.responseJSON.error;
+                }
+                Swal.fire({
+                    title: "Error!",
+                    text: errorMsg,
+                    icon: "error",
+                    confirmButtonColor: "#4f46e5"
+                });
             }
         });
     }

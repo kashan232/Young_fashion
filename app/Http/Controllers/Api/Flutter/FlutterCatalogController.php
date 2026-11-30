@@ -12,6 +12,8 @@ use App\Models\Size;
 use App\Models\Subcategory;
 use App\Models\Unit;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Log;
 
 class FlutterCatalogController extends Controller
 {
@@ -511,11 +513,44 @@ class FlutterCatalogController extends Controller
         if (!$category) {
             return response()->json(['status' => false, 'message' => 'Category not found'], 404);
         }
-        $category->delete();
-        return response()->json([
-            'status'  => true,
-            'message' => 'Category deleted successfully'
-        ]);
+
+        $productCount = Product::where('category_id', $id)->count();
+        if ($productCount > 0) {
+            return response()->json([
+                'status'  => false,
+                'message' => "Cannot delete category '{$category->name}' because {$productCount} product(s) are assigned to it."
+            ], 422);
+        }
+
+        $subcatIds = Subcategory::where('category_id', $id)->pluck('id');
+        if ($subcatIds->isNotEmpty()) {
+            $subcatProductCount = Product::whereIn('sub_category_id', $subcatIds)->count();
+            if ($subcatProductCount > 0) {
+                return response()->json([
+                    'status'  => false,
+                    'message' => "Cannot delete category '{$category->name}' because its subcategories are assigned to {$subcatProductCount} product(s)."
+                ], 422);
+            }
+        }
+
+        DB::beginTransaction();
+        try {
+            Subcategory::where('category_id', $id)->delete();
+            $category->delete();
+            DB::commit();
+
+            return response()->json([
+                'status'  => true,
+                'message' => 'Category deleted successfully'
+            ]);
+        } catch (\Throwable $e) {
+            DB::rollBack();
+            Log::error('Flutter API Category delete error: ' . $e->getMessage());
+            return response()->json([
+                'status'  => false,
+                'message' => 'Failed to delete category: ' . $e->getMessage()
+            ], 500);
+        }
     }
 
     /**
@@ -569,6 +604,15 @@ class FlutterCatalogController extends Controller
         if (!$sub) {
             return response()->json(['status' => false, 'message' => 'Subcategory not found'], 404);
         }
+
+        $productCount = Product::where('sub_category_id', $id)->count();
+        if ($productCount > 0) {
+            return response()->json([
+                'status'  => false,
+                'message' => "Cannot delete subcategory '{$sub->name}' because {$productCount} product(s) are assigned to it."
+            ], 422);
+        }
+
         $sub->delete();
         return response()->json([
             'status'  => true,
