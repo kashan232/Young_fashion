@@ -247,6 +247,42 @@ class FlutterCatalogController extends Controller
     }
 
     /**
+     * DELETE /api/v1/flutter/catalog/products/{id}
+     * Delete entire product article
+     */
+    public function deleteProduct(Request $request, $id)
+    {
+        try {
+            $productController = app(\App\Http\Controllers\ProductController::class);
+            return $productController->destroy($request, $id);
+        } catch (\Exception $e) {
+            return response()->json([
+                'success' => false,
+                'status'  => false,
+                'message' => 'Error deleting product: ' . $e->getMessage()
+            ], 500);
+        }
+    }
+
+    /**
+     * DELETE /api/v1/flutter/catalog/products/{id}/variant
+     * Delete individual variant of a product
+     */
+    public function deleteVariant(Request $request, $id)
+    {
+        try {
+            $productController = app(\App\Http\Controllers\ProductController::class);
+            return $productController->destroyVariant($request, $id);
+        } catch (\Exception $e) {
+            return response()->json([
+                'success' => false,
+                'status'  => false,
+                'message' => 'Error deleting variant: ' . $e->getMessage()
+            ], 500);
+        }
+    }
+
+    /**
      * 2. GET /api/v1/flutter/catalog/discounts
      * Active & Scheduled Product Discounts
      */

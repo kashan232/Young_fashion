@@ -59,6 +59,31 @@
             box-shadow: 0 0 0 3px rgba(59, 130, 246, 0.15) !important;
         }
 
+        /* Select2 styling inside Filter Panel */
+        .filter-panel .select2-container .select2-selection--single {
+            height: 38px !important;
+            border: 1.5px solid #cbd5e1 !important;
+            border-radius: 8px !important;
+            display: flex;
+            align-items: center;
+        }
+        .filter-panel .select2-container .select2-selection--single .select2-selection__rendered {
+            line-height: 36px !important;
+            padding-left: 12px !important;
+            padding-right: 28px !important;
+            font-size: 13px !important;
+            font-weight: 500 !important;
+            color: #1e293b !important;
+        }
+        .filter-panel .select2-container .select2-selection--single .select2-selection__arrow {
+            height: 36px !important;
+            right: 8px !important;
+        }
+        .filter-panel .select2-container--default.select2-container--focus .select2-selection--single {
+            border-color: #3b82f6 !important;
+            box-shadow: 0 0 0 3px rgba(59, 130, 246, 0.15) !important;
+        }
+
         /* Premium Buttons */
         .btn-premium-primary {
             background-color: #2563eb !important;
@@ -281,11 +306,11 @@
                         <div class="sale-stat-card">
                             <div class="d-flex align-items-center justify-content-between">
                                 <div>
-                                    <div class="text-muted small fw-bold text-uppercase" style="font-size: 11px;">Discounts Given</div>
-                                    <h4 class="fw-bold text-warning mb-0 mt-1" id="statTotalDiscount" style="color: #d97706 !important;">Rs. {{ number_format($stats['total_discount'] ?? 0, 2) }}</h4>
+                                    <div class="text-muted small fw-bold text-uppercase" style="font-size: 11px;">Total Margin</div>
+                                    <h4 class="fw-bold text-primary mb-0 mt-1" id="statTotalMargin" style="color: #2563eb !important;">Rs. {{ number_format($stats['total_margin'] ?? 0, 2) }}</h4>
                                 </div>
-                                <div class="sale-stat-icon bg-warning-subtle text-warning" style="background-color: #fffbeb; color: #d97706;">
-                                    <i class="fas fa-tags"></i>
+                                <div class="sale-stat-icon bg-primary-subtle text-primary" style="background-color: #eff6ff; color: #2563eb;">
+                                    <i class="fas fa-chart-line"></i>
                                 </div>
                             </div>
                         </div>
@@ -397,12 +422,14 @@
                                         </select>
                                     </div>
                                     @endif
-                                    <div class="col-6 col-md-2">
+                                    <div class="col-6 col-md-3">
                                         <label class="form-label mb-1">Customer</label>
-                                        <select class="form-select" name="customer_id" id="filter_customer_id">
+                                        <select class="form-select select2" name="customer_id" id="filter_customer_id" style="width: 100%;">
                                             <option value="">All Customers</option>
                                             @foreach ($customers as $c)
-                                                <option value="{{ $c->id }}">{{ $c->customer_name }}</option>
+                                                <option value="{{ $c->id }}">
+                                                    {{ $c->customer_name }} {{ !empty($c->mobile) ? '('.$c->mobile.')' : '' }}
+                                                </option>
                                             @endforeach
                                         </select>
                                     </div>
@@ -506,35 +533,74 @@
                 $('#filterPanelContainer').slideToggle(200);
             });
 
-            // Quick Filter Logic
+            // Initialize Select2 for searchable customer dropdown
+            if ($.fn.select2) {
+                $('#filter_customer_id').select2({
+                    placeholder: 'All Customers',
+                    allowClear: true,
+                    width: '100%'
+                });
+            }
+
+            // Helper function to format Date object as YYYY-MM-DD local time string
+            function formatLocalDate(d) {
+                const year = d.getFullYear();
+                const month = String(d.getMonth() + 1).padStart(2, '0');
+                const day = String(d.getDate()).padStart(2, '0');
+                return `${year}-${month}-${day}`;
+            }
+
+            // Quick Filter Logic (Daily, Weekly, Monthly, Yearly)
             $(document).on('change', '#quick_filter', function() {
                 let val = $(this).val();
+                if (val === 'custom') {
+                    return; // Don't change dates for custom
+                }
+
                 let today = new Date();
-                let start = new Date();
-                let end = new Date();
+                let start = new Date(today.getFullYear(), today.getMonth(), today.getDate());
+                let end = new Date(today.getFullYear(), today.getMonth(), today.getDate());
 
                 if (val === 'daily') {
                     // Start and end are both today
                 } else if (val === 'weekly') {
-                    let day = today.getDay();
+                    // Monday of current week to Sunday
+                    let day = today.getDay(); // 0 is Sunday, 1 is Monday
                     let diff = today.getDate() - day + (day === 0 ? -6 : 1);
-                    start.setDate(diff);
+                    start = new Date(today.getFullYear(), today.getMonth(), diff);
+                    end = new Date(start.getFullYear(), start.getMonth(), start.getDate() + 6);
                 } else if (val === 'monthly') {
-                    start.setDate(1);
+                    // 1st of current month to last day of current month
+                    start = new Date(today.getFullYear(), today.getMonth(), 1);
+                    end = new Date(today.getFullYear(), today.getMonth() + 1, 0);
                 } else if (val === 'yearly') {
-                    start.setMonth(0, 1);
-                } else if (val === 'custom') {
-                    return;
+                    // Jan 1st of current year to Dec 31st of current year
+                    start = new Date(today.getFullYear(), 0, 1);
+                    end = new Date(today.getFullYear(), 11, 31);
                 }
 
-                let pickerFrom = document.getElementById('filter_from_date')._flatpickr;
-                let pickerTo = document.getElementById('filter_to_date')._flatpickr;
-                if(pickerFrom) pickerFrom.setDate(start);
-                else $("#filter_from_date").val(start.toISOString().split('T')[0]);
-                
-                if(pickerTo) pickerTo.setDate(end);
-                else $("#filter_to_date").val(end.toISOString().split('T')[0]);
-                
+                let startStr = formatLocalDate(start);
+                let endStr = formatLocalDate(end);
+
+                let fromEl = document.getElementById('filter_from_date');
+                let toEl = document.getElementById('filter_to_date');
+
+                if (fromEl && fromEl._flatpickr) {
+                    fromEl._flatpickr.setDate(startStr, true);
+                } else {
+                    $("#filter_from_date").val(startStr);
+                }
+
+                if (toEl && toEl._flatpickr) {
+                    toEl._flatpickr.setDate(endStr, true);
+                } else {
+                    $("#filter_to_date").val(endStr);
+                }
+
+                // Clear time inputs for full-day range coverage
+                $('#filter_from_time').val('');
+                $('#filter_to_time').val('');
+
                 $('#filterForm').trigger('submit');
             });
 
@@ -568,7 +634,7 @@
                         if (response.stats) {
                             $('#statTotalCount').text(Number(response.stats.total_count || 0).toLocaleString());
                             $('#statTotalNet').text('Rs. ' + Number(response.stats.total_net || 0).toLocaleString(undefined, {minimumFractionDigits: 2, maximumFractionDigits: 2}));
-                            $('#statTotalDiscount').text('Rs. ' + Number(response.stats.total_discount || 0).toLocaleString(undefined, {minimumFractionDigits: 2, maximumFractionDigits: 2}));
+                            $('#statTotalMargin').text('Rs. ' + Number(response.stats.total_margin || 0).toLocaleString(undefined, {minimumFractionDigits: 2, maximumFractionDigits: 2}));
                             $('#statStatusCounts').html((response.stats.posted_count || 0) + ' <span class="fs-6 fw-normal text-muted">/ ' + (response.stats.booked_count || 0) + '</span>');
                         }
 
@@ -584,6 +650,21 @@
             // Reset form
             $('#btnReset').on('click', function() {
                 $('#filterForm')[0].reset();
+
+                let fromEl = document.getElementById('filter_from_date');
+                let toEl = document.getElementById('filter_to_date');
+                if (fromEl && fromEl._flatpickr) {
+                    fromEl._flatpickr.clear();
+                }
+                if (toEl && toEl._flatpickr) {
+                    toEl._flatpickr.clear();
+                }
+
+                if ($.fn.select2) {
+                    $('#filter_customer_id').val('').trigger('change');
+                }
+
+                $('#quick_filter').val('custom');
                 $('#filterForm').trigger('submit');
             });
 

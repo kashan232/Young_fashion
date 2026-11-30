@@ -615,38 +615,62 @@
             initDataTable();
 
             // Submit form via AJAX
-            // Quick Filter Logic
+            // Helper function to format Date object as YYYY-MM-DD local time string
+            function formatLocalDate(d) {
+                const year = d.getFullYear();
+                const month = String(d.getMonth() + 1).padStart(2, '0');
+                const day = String(d.getDate()).padStart(2, '0');
+                return `${year}-${month}-${day}`;
+            }
+
+            // Quick Filter Logic (Daily, Weekly, Monthly, Yearly)
             $(document).on('change', '#quick_filter', function() {
                 let val = $(this).val();
+                if (val === 'custom') {
+                    return; // Don't change dates for custom
+                }
+
                 let today = new Date();
-                let start = new Date();
-                let end = new Date();
+                let start = new Date(today.getFullYear(), today.getMonth(), today.getDate());
+                let end = new Date(today.getFullYear(), today.getMonth(), today.getDate());
 
                 if (val === 'daily') {
                     // Start and end are both today
                 } else if (val === 'weekly') {
-                    // Start is first day of current week (let's use Monday)
+                    // Monday of current week to Sunday
                     let day = today.getDay(); // 0 is Sunday, 1 is Monday
                     let diff = today.getDate() - day + (day === 0 ? -6 : 1);
-                    start.setDate(diff);
+                    start = new Date(today.getFullYear(), today.getMonth(), diff);
+                    end = new Date(start.getFullYear(), start.getMonth(), start.getDate() + 6);
                 } else if (val === 'monthly') {
-                    // Start is 1st of current month
-                    start.setDate(1);
+                    // 1st of current month to last day of current month
+                    start = new Date(today.getFullYear(), today.getMonth(), 1);
+                    end = new Date(today.getFullYear(), today.getMonth() + 1, 0);
                 } else if (val === 'yearly') {
-                    // Start is Jan 1st of current year
-                    start.setMonth(0, 1);
-                } else if (val === 'custom') {
-                    return; // Don't change dates for custom
+                    // Jan 1st of current year to Dec 31st of current year
+                    start = new Date(today.getFullYear(), 0, 1);
+                    end = new Date(today.getFullYear(), 11, 31);
                 }
 
-                let pickerFrom = document.getElementById('filter_from_date')._flatpickr;
-                let pickerTo = document.getElementById('filter_to_date')._flatpickr;
-                if(pickerFrom) pickerFrom.setDate(start);
-                else $("#filter_from_date").val(start.toISOString().split('T')[0]);
-                
-                if(pickerTo) pickerTo.setDate(end);
-                else $("#filter_to_date").val(end.toISOString().split('T')[0]);
-                
+                let startStr = formatLocalDate(start);
+                let endStr = formatLocalDate(end);
+
+                // Set value for Flatpickr if initialized, otherwise native input value
+                let fromEl = document.getElementById('filter_from_date');
+                let toEl = document.getElementById('filter_to_date');
+
+                if (fromEl && fromEl._flatpickr) {
+                    fromEl._flatpickr.setDate(startStr, true);
+                } else {
+                    $("#filter_from_date").val(startStr);
+                }
+
+                if (toEl && toEl._flatpickr) {
+                    toEl._flatpickr.setDate(endStr, true);
+                } else {
+                    $("#filter_to_date").val(endStr);
+                }
+
                 $('#filterForm').trigger('submit');
             });
 
@@ -656,10 +680,16 @@
                 const origHtml = $btn.html();
                 $btn.prop('disabled', true).html('<span class="spinner-border spinner-border-sm me-1"></span>Searching...');
 
+                // Ensure from_date and to_date Y-m-d format values are grabbed properly
+                let formData = $(this).serializeArray();
+                let fromEl = document.getElementById('filter_from_date');
+                let toEl = document.getElementById('filter_to_date');
+
+                // If flatpickr altInput is active, input.value holds the Y-m-d value
                 $.ajax({
                     url: '{{ route("Purchase.home") }}',
                     method: 'GET',
-                    data: $(this).serialize(),
+                    data: formData,
                     success: function(response) {
                         $btn.prop('disabled', false).html(origHtml);
                         
@@ -708,6 +738,17 @@
             // Reset form
             $('#btnReset').on('click', function() {
                 $('#filterForm')[0].reset();
+
+                let fromEl = document.getElementById('filter_from_date');
+                let toEl = document.getElementById('filter_to_date');
+                if (fromEl && fromEl._flatpickr) {
+                    fromEl._flatpickr.clear();
+                }
+                if (toEl && toEl._flatpickr) {
+                    toEl._flatpickr.clear();
+                }
+
+                $('#quick_filter').val('custom');
                 $('#filterForm').trigger('submit');
             });
 

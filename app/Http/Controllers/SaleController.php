@@ -94,10 +94,38 @@ class SaleController extends Controller
 
         $sales = $query->get();
 
+        // Calculate total margin (Gross Profit = Sale Net Amount - Product Cost)
+        $totalMargin = 0;
+        foreach ($sales as $s) {
+            $saleCost = 0;
+            if ($s->items) {
+                foreach ($s->items as $si) {
+                    $qty = (float) ($si->total_pieces ?: ($si->qty ?: 1));
+                    $pPrice = 0;
+                    if (!empty($si->color)) {
+                        $decoded = base64_decode($si->color, true);
+                        $json = $decoded ? json_decode($decoded, true) : json_decode($si->color, true);
+                        if (is_array($json) && isset($json['purch_price'])) {
+                            $pPrice = (float) $json['purch_price'];
+                        }
+                    }
+                    if ($pPrice <= 0 && $si->product) {
+                        $pPrice = (float) ($si->product->purchase_price_per_piece ?? 0);
+                    }
+                    $saleCost += $pPrice * $qty;
+                }
+            }
+            $saleNet = (float) ($s->total_net ?? 0);
+            $s->calculated_cost = $saleCost;
+            $s->calculated_margin = $saleNet - $saleCost;
+            $totalMargin += $s->calculated_margin;
+        }
+
         $stats = [
             'total_count' => $sales->count(),
             'total_net' => (float) $sales->sum('total_net'),
             'total_discount' => (float) $sales->sum('total_extradiscount'),
+            'total_margin' => (float) $totalMargin,
             'posted_count' => $sales->where('sale_status', 'posted')->count(),
             'draft_count' => $sales->where('sale_status', 'draft')->count(),
             'booked_count' => $sales->where('sale_status', 'booked')->count(),
