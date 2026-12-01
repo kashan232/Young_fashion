@@ -83,6 +83,26 @@
             border-color: #3b82f6 !important;
             box-shadow: 0 0 0 3px rgba(59, 130, 246, 0.15) !important;
         }
+        .select2-dropdown {
+            z-index: 9999 !important;
+            border: 1.5px solid #cbd5e1 !important;
+            border-radius: 8px !important;
+            box-shadow: 0 10px 25px rgba(15, 23, 42, 0.12) !important;
+        }
+        .select2-search--dropdown {
+            display: block !important;
+            padding: 8px !important;
+        }
+        .select2-search--dropdown .select2-search__field {
+            border: 1.5px solid #cbd5e1 !important;
+            border-radius: 6px !important;
+            padding: 6px 10px !important;
+            font-size: 13px !important;
+            outline: none !important;
+        }
+        .select2-search--dropdown .select2-search__field:focus {
+            border-color: #3b82f6 !important;
+        }
 
         /* Premium Buttons */
         .btn-premium-primary {
@@ -428,7 +448,7 @@
                                             <option value="">All Customers</option>
                                             @foreach ($customers as $c)
                                                 <option value="{{ $c->id }}">
-                                                    {{ $c->customer_name }} {{ !empty($c->mobile) ? '('.$c->mobile.')' : '' }}
+                                                    {{ $c->customer_name }}{{ !empty($c->mobile) ? ' (' . $c->mobile . ')' : '' }}
                                                 </option>
                                             @endforeach
                                         </select>
@@ -490,22 +510,47 @@
     <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
     <script>
         $(document).ready(function() {
-            // Function to initialize DataTable
-            function initDataTable() {
-                if ($.fn.DataTable.isDataTable('.datanew')) {
-                    $('.datanew').DataTable().destroy();
-                }
-                $('.datanew').DataTable({
-                    "pageLength": 10,
-                    "order": [],
-                    "language": {
-                        "search": "",
-                        "searchPlaceholder": "Search sales..."
-                    },
-                    "dom": "<'row mb-3 align-items-center'<'col-12 col-md-6 mb-2 mb-md-0'l><'col-12 col-md-6'f>>" +
-                        "<'row'<'col-12'tr>>" +
-                        "<'row mt-3 align-items-center'<'col-12 col-md-5 mb-2 mb-md-0'i><'col-12 col-md-7'p>>",
+            // Initialize Select2 FIRST with instant type-to-search for all customers
+            if ($.fn.select2) {
+                $('#filter_customer_id').select2({
+                    placeholder: 'All Customers',
+                    allowClear: true,
+                    width: '100%',
+                    minimumResultsForSearch: 0
                 });
+
+                // Auto-focus search input when Select2 opens
+                $(document).on('select2:open', function() {
+                    const searchField = document.querySelector('.select2-container--open .select2-search__field');
+                    if (searchField) {
+                        searchField.focus();
+                    }
+                });
+            }
+
+            // Function to initialize DataTable safely
+            function initDataTable() {
+                try {
+                    if ($.fn.DataTable.isDataTable('.datanew')) {
+                        $('.datanew').DataTable().destroy();
+                    }
+                    // Only initialize DataTables when tbody has no colspan rows (mobile cards use colspan)
+                    if ($('#salesTableBody td[colspan]').length === 0) {
+                        $('.datanew').DataTable({
+                            "pageLength": 10,
+                            "order": [],
+                            "language": {
+                                "search": "",
+                                "searchPlaceholder": "Search sales..."
+                            },
+                            "dom": "<'row mb-3 align-items-center'<'col-12 col-md-6 mb-2 mb-md-0'l><'col-12 col-md-6'f>>" +
+                                "<'row'<'col-12'tr>>" +
+                                "<'row mt-3 align-items-center'<'col-12 col-md-5 mb-2 mb-md-0'i><'col-12 col-md-7'p>>",
+                        });
+                    }
+                } catch (err) {
+                    console.warn('DataTable init skipped:', err);
+                }
             }
 
             // Initial call
@@ -532,15 +577,6 @@
             $('#toggleFilterPanel').on('click', function() {
                 $('#filterPanelContainer').slideToggle(200);
             });
-
-            // Initialize Select2 for searchable customer dropdown
-            if ($.fn.select2) {
-                $('#filter_customer_id').select2({
-                    placeholder: 'All Customers',
-                    allowClear: true,
-                    width: '100%'
-                });
-            }
 
             // Helper function to format Date object as YYYY-MM-DD local time string
             function formatLocalDate(d) {

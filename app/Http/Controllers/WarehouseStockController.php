@@ -61,11 +61,12 @@ class WarehouseStockController extends Controller
     {
         $stocks = WarehouseStock::with(['warehouse', 'product'])->latest()->paginate(15);
 
-        // Pre-check which products have variants so UI can show variant badge
+        // Pre-check which products have variants so UI can show variant badge & colors
         foreach ($stocks as $stock) {
             $stock->has_variants = false;
             $stock->variant_count = 0;
             $stock->variant_sizes = [];
+            $stock->variant_colors = [];
 
             if ($stock->product && !empty($stock->product->color)) {
                 $parsed = is_string($stock->product->color) ? json_decode($stock->product->color, true) : $stock->product->color;
@@ -73,7 +74,9 @@ class WarehouseStockController extends Controller
                     $stock->has_variants = true;
                     $stock->variant_count = count($parsed);
                     $sizes = collect($parsed)->pluck('size')->filter(fn($s) => $s !== '-' && !empty($s))->unique()->values()->toArray();
+                    $colors = collect($parsed)->pluck('color')->filter(fn($c) => $c !== '-' && !empty($c))->unique()->values()->toArray();
                     $stock->variant_sizes = $sizes;
+                    $stock->variant_colors = $colors;
                 }
             }
         }

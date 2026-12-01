@@ -1035,6 +1035,7 @@
             <div class="modal-body p-0">
                 <div class="p-2 bg-light border-bottom">
                     <input type="text" id="variantSearchInput" class="form-control form-control-sm" placeholder="Search variant size / color...">
+                    <div id="variantColorFilterPills" class="d-flex flex-wrap align-items-center mt-2" style="gap: 6px;"></div>
                 </div>
                 <div class="table-responsive">
                     <table class="table table-hover align-middle mb-0">
@@ -1539,6 +1540,41 @@
                 $('#variantsModalLabel').text(`Select Variant - ${productName}`);
                 let $tbody = $('#variantsModalList');
                 $tbody.empty();
+
+                // Build Color-wise Total Stock summary for Quick Filter Pills
+                let totalAllQty = 0;
+                let colorTotals = {};
+                variants.forEach((v) => {
+                    let qty = parseFloat(v.stock_pieces) || 0;
+                    totalAllQty += qty;
+                    let cVal = (v.color_val && v.color_val !== '-') ? v.color_val.trim() : '';
+                    if (cVal !== '') {
+                        let cKey = cVal.toLowerCase();
+                        if (!colorTotals[cKey]) {
+                            colorTotals[cKey] = { label: cVal, qty: 0 };
+                        }
+                        colorTotals[cKey].qty += qty;
+                    }
+                });
+
+                let $pills = $('#variantColorFilterPills');
+                $pills.empty();
+                $pills.append(`
+                    <button type="button" class="btn btn-sm btn-primary pos-color-pill active fw-bold d-inline-flex align-items-center" data-color="all" style="border-radius: 20px; font-size: 12px; padding: 4px 12px; gap: 6px;">
+                        <span>All variants</span>
+                        <span class="badge bg-white text-primary" style="font-size: 11px;">${Number(totalAllQty).toLocaleString()}</span>
+                    </button>
+                `);
+                Object.keys(colorTotals).forEach((cKey) => {
+                    let cInfo = colorTotals[cKey];
+                    $pills.append(`
+                        <button type="button" class="btn btn-sm btn-outline-secondary bg-white text-dark pos-color-pill fw-bold d-inline-flex align-items-center" data-color="${cKey}" style="border-radius: 20px; font-size: 12px; padding: 4px 12px; gap: 6px;">
+                            <span style="width: 9px; height: 9px; border-radius: 50%; display: inline-block; background-color: ${cKey}; border: 1px solid #cbd5e1;"></span>
+                            <span>${cInfo.label}</span>
+                            <span class="badge bg-light text-dark border" style="font-size: 11px;">${Number(cInfo.qty).toLocaleString()}</span>
+                        </button>
+                    `);
+                });
                 
                 variants.forEach((v) => {
                     let isOut = v.stock_pieces <= 0;
@@ -1589,8 +1625,10 @@
                         `;
                     }
 
+                    let rowColorKey = (v.color_val && v.color_val !== '-') ? v.color_val.trim().toLowerCase() : '';
                     let row = `
                         <tr data-id="${v.id}" 
+                            data-color="${rowColorKey}"
                             data-name="${v.name}" 
                             data-price="${retailPrice}" 
                             data-original-price="${origPrice}"
@@ -2345,21 +2383,45 @@
             });
         });
 
-        // Variant Search Filter
-        $('#variantSearchInput').on('input', function() {
-            let searchTerm = $(this).val().toLowerCase();
+        let activeVariantColor = 'all';
+
+        function applyVariantModalFilters() {
+            let searchTerm = ($('#variantSearchInput').val() || '').toLowerCase();
             $('#variantsModalList tr').each(function() {
                 let variantName = $(this).find('td:first').text().toLowerCase();
-                if (variantName.indexOf(searchTerm) > -1) {
+                let rowColor = ($(this).attr('data-color') || '').toLowerCase();
+                let matchesSearch = variantName.indexOf(searchTerm) > -1;
+                let matchesColor = (activeVariantColor === 'all') || (rowColor === activeVariantColor);
+                if (matchesSearch && matchesColor) {
                     $(this).show();
                 } else {
                     $(this).hide();
                 }
             });
+        }
+
+        // Quick Color Pill Click Filter
+        $(document).on('click', '.pos-color-pill', function() {
+            activeVariantColor = ($(this).attr('data-color') || 'all').toLowerCase();
+            $('.pos-color-pill').each(function() {
+                let isSelected = ($(this).attr('data-color') || 'all').toLowerCase() === activeVariantColor;
+                $(this).toggleClass('active btn-primary text-white', isSelected)
+                       .toggleClass('btn-outline-secondary bg-white text-dark', !isSelected);
+                $(this).find('.badge')
+                       .toggleClass('bg-white text-primary', isSelected)
+                       .toggleClass('bg-light text-dark border', !isSelected);
+            });
+            applyVariantModalFilters();
         });
 
-        // Clear search when modal opens
+        // Variant Search Filter
+        $('#variantSearchInput').on('input', function() {
+            applyVariantModalFilters();
+        });
+
+        // Clear search & color filter when modal opens
         $('#variantsModal').on('show.bs.modal', function () {
+            activeVariantColor = 'all';
             $('#variantSearchInput').val('');
             $('#variantsModalList tr').show();
         });

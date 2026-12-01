@@ -242,6 +242,14 @@
                                                         <span class="badge badge-light border text-primary rounded-pill px-2 py-1" style="font-size: 0.75rem;">
                                                             <i class="fas fa-tags me-1"></i> {{ $stock->variant_count }} Sizes/Variants
                                                         </span>
+                                                        @if (!empty($stock->variant_colors))
+                                                            @foreach ($stock->variant_colors as $vColor)
+                                                                <span class="badge badge-light border text-dark rounded-pill px-2 py-1 d-inline-flex align-items-center" style="font-size: 0.74rem; gap: 5px;">
+                                                                    <span style="width: 9px; height: 9px; border-radius: 50%; display: inline-block; background-color: {{ strtolower($vColor) }}; border: 1px solid #cbd5e1;"></span>
+                                                                    {{ $vColor }}
+                                                                </span>
+                                                            @endforeach
+                                                        @endif
                                                         <button type="button" 
                                                             class="btn btn-xs btn-outline-primary rounded-pill px-2 py-0 view-breakdown-btn fw-semibold"
                                                             style="font-size: 0.75rem; line-height: 1.6;"

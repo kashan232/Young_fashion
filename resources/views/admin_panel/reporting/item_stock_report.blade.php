@@ -43,13 +43,33 @@
     .rpt-finput { width: 100%; height: 38px; border: 1px solid var(--rpt-border); border-radius: 8px; font-size: .84rem; padding: 0 10px; color: var(--rpt-text); outline: none; background: #fff; }
 
     /* KPI Summary Cards */
-    .kpi-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 16px; margin-bottom: 20px; }
+    .kpi-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 16px; margin-bottom: 14px; }
     .kpi-card {
         border-radius: var(--rpt-radius); padding: 16px 20px; color: #fff;
         display: flex; align-items: center; justify-content: space-between;
         box-shadow: var(--rpt-shadow); transition: transform .2s ease;
     }
     .kpi-card:hover { transform: translateY(-2px); }
+
+    /* Secondary 6 KPI Blocks */
+    .kpi-sub-grid { display: grid; grid-template-columns: repeat(6, 1fr); gap: 12px; margin-bottom: 20px; }
+    .kpi-sub-card {
+        background: #ffffff;
+        border: 1px solid var(--rpt-border);
+        border-radius: 10px;
+        padding: 12px 14px;
+        box-shadow: 0 1px 3px rgba(0,0,0,0.04);
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        transition: transform .15s ease;
+    }
+    .kpi-sub-card:hover { transform: translateY(-2px); }
+    .kpi-sub-lbl { font-size: .68rem; font-weight: 700; text-transform: uppercase; letter-spacing: .4px; color: var(--rpt-muted); }
+    .kpi-sub-val { font-size: 1.1rem; font-weight: 800; color: var(--rpt-text); margin-top: 2px; }
+    .kpi-sub-icon { width: 34px; height: 34px; border-radius: 8px; display: flex; align-items: center; justify-content: center; font-size: 14px; flex-shrink: 0; }
+    @media (max-width: 1199px) { .kpi-sub-grid { grid-template-columns: repeat(3, 1fr); } }
+    @media (max-width: 576px)  { .kpi-sub-grid { grid-template-columns: repeat(2, 1fr); } }
 
     /* Badges & Tables */
     .badge-adj-plus  { background: var(--rpt-success-lt); color: var(--rpt-success); border: 1px solid #a7f3d0; border-radius: 12px; padding: 2px 8px; font-weight: 700; font-size: .74rem; }
@@ -135,6 +155,57 @@
         </div>
     </div>
 
+    {{-- 6 Additional Stock Insight Blocks --}}
+    <div class="kpi-sub-grid">
+        <div class="kpi-sub-card" style="border-left: 4px solid #0ea5e9;">
+            <div>
+                <div class="kpi-sub-lbl">Stock Sale Value</div>
+                <div class="kpi-sub-val text-info" id="kpiStockSaleValue">Rs 0.00</div>
+            </div>
+            <div class="kpi-sub-icon" style="background: #e0f2fe; color: #0284c7;"><i class="fas fa-tag"></i></div>
+        </div>
+
+        <div class="kpi-sub-card" style="border-left: 4px solid #4f46e5;">
+            <div>
+                <div class="kpi-sub-lbl">Stock Items</div>
+                <div class="kpi-sub-val text-primary" id="kpiStockItems">0</div>
+            </div>
+            <div class="kpi-sub-icon" style="background: #eef2ff; color: #4f46e5;"><i class="fas fa-boxes"></i></div>
+        </div>
+
+        <div class="kpi-sub-card" style="border-left: 4px solid #8b5cf6;">
+            <div>
+                <div class="kpi-sub-lbl">Stock Items Category</div>
+                <div class="kpi-sub-val" style="color: #7c3aed;" id="kpiStockCategories">0</div>
+            </div>
+            <div class="kpi-sub-icon" style="background: #f5f3ff; color: #7c3aed;"><i class="fas fa-layer-group"></i></div>
+        </div>
+
+        <div class="kpi-sub-card" style="border-left: 4px solid #f59e0b;">
+            <div>
+                <div class="kpi-sub-lbl">Low Stock Items</div>
+                <div class="kpi-sub-val text-warning" id="kpiLowStock">0</div>
+            </div>
+            <div class="kpi-sub-icon" style="background: #fef3c7; color: #d97706;"><i class="fas fa-exclamation-triangle"></i></div>
+        </div>
+
+        <div class="kpi-sub-card" style="border-left: 4px solid #ef4444;">
+            <div>
+                <div class="kpi-sub-lbl">Out of Stock Items</div>
+                <div class="kpi-sub-val text-danger" id="kpiOutOfStock">0</div>
+            </div>
+            <div class="kpi-sub-icon" style="background: #fee2e2; color: #dc2626;"><i class="fas fa-times-circle"></i></div>
+        </div>
+
+        <div class="kpi-sub-card" style="border-left: 4px solid #64748b;">
+            <div>
+                <div class="kpi-sub-lbl">Dead Stock</div>
+                <div class="kpi-sub-val text-secondary" id="kpiDeadStock">0</div>
+            </div>
+            <div class="kpi-sub-icon" style="background: #f1f5f9; color: #475569;"><i class="fas fa-hourglass-end"></i></div>
+        </div>
+    </div>
+
     {{-- Filter Panel --}}
     <div class="rpt-filter-card no-print">
         <form id="stockFilterForm" class="row g-2 align-items-end">
@@ -177,14 +248,25 @@
                 </select>
             </div>
 
+            {{-- Stock Status Filter --}}
+            <div class="col-lg-2 col-md-4 col-sm-6">
+                <label class="rpt-flabel">Stock Status</label>
+                <select name="stock_status" id="stock_status" class="rpt-finput">
+                    <option value="all">-- All Status --</option>
+                    <option value="low_stock">Low Stock</option>
+                    <option value="out_of_stock">Out of Stock</option>
+                    <option value="dead_stock">Dead Stock</option>
+                </select>
+            </div>
+
             {{-- From Date --}}
-            <div class="col-lg-3 col-md-6 col-sm-6">
+            <div class="col-lg-2 col-md-4 col-sm-6">
                 <label class="rpt-flabel">From Date (Optional)</label>
                 <input type="date" name="date_from" id="date_from" class="rpt-finput">
             </div>
 
             {{-- To Date --}}
-            <div class="col-lg-3 col-md-6 col-sm-6">
+            <div class="col-lg-2 col-md-4 col-sm-6">
                 <label class="rpt-flabel">To Date (Optional)</label>
                 <input type="date" name="date_to" id="date_to" class="rpt-finput">
             </div>
@@ -361,6 +443,7 @@ $(document).ready(function() {
                 product_id:  $('#product_id').val(),
                 warehouse_id: $('#warehouse_id').val(),
                 unit_type:   $('#unit_type').val(),
+                stock_status: $('#stock_status').val(),
                 date_from:   $('#date_from').val(),
                 date_to:     $('#date_to').val(),
                 report_mode: mode
@@ -380,6 +463,14 @@ $(document).ready(function() {
                 $('#kpiNetAdjustments').text(netAdjStr);
                 
                 $('#kpiSoldAmount').text('Rs ' + (res.total_sold_amount || 0).toLocaleString(undefined, {minimumFractionDigits: 2}));
+
+                // Update 6 Additional Stock Insight Blocks
+                $('#kpiStockSaleValue').text('Rs ' + (res.stock_sale_value || 0).toLocaleString(undefined, {minimumFractionDigits: 2, maximumFractionDigits: 2}));
+                $('#kpiStockItems').text((res.stock_items_count || 0).toLocaleString() + ' Items');
+                $('#kpiStockCategories').text((res.stock_categories_count || 0).toLocaleString() + ' Categories');
+                $('#kpiLowStock').text((res.low_stock_count || 0).toLocaleString() + ' Items');
+                $('#kpiOutOfStock').text((res.out_of_stock_count || 0).toLocaleString() + ' Items');
+                $('#kpiDeadStock').text((res.dead_stock_count || 0).toLocaleString() + ' Items');
 
                 renderTableBody(res.data, mode);
             },
@@ -454,6 +545,22 @@ $(document).ready(function() {
                 </button>
             `;
 
+            // Build Item Name + Size + Color/Variant display
+            let itemDisplayHtml = `<div class="fw-bold text-dark">${row.product_name || row.item_name}</div>`;
+            let metaBadges = [];
+            if (row.variant_size && row.variant_size !== '-') {
+                metaBadges.push(`<span class="badge bg-light text-primary border border-primary-subtle" style="font-size: 0.7rem;">Size: ${row.variant_size}</span>`);
+            }
+            if (row.variant_color && row.variant_color !== '-') {
+                metaBadges.push(`<span class="badge bg-light text-dark border" style="font-size: 0.7rem;">Color: ${row.variant_color}</span>`);
+            }
+            if (row.variant_name && row.variant_name !== row.product_name && (!row.variant_color || row.variant_name.toLowerCase() !== row.variant_color.toLowerCase())) {
+                metaBadges.push(`<span class="text-muted small" style="font-size: 0.72rem;">${row.variant_name}</span>`);
+            }
+            if (metaBadges.length > 0) {
+                itemDisplayHtml += `<div class="d-flex align-items-center gap-1 flex-wrap mt-1">${metaBadges.join(' ')}</div>`;
+            }
+
             if (mode === 'summary') {
                 let statusBadge = '<span class="status-healthy"><i class="fas fa-check-circle me-1"></i> Healthy</span>';
                 if (row.status === 'out_of_stock') {
@@ -461,12 +568,15 @@ $(document).ready(function() {
                 } else if (row.status === 'low_stock') {
                     statusBadge = '<span class="status-low"><i class="fas fa-exclamation-triangle me-1"></i> Low Stock</span>';
                 }
+                if (row.is_dead_stock) {
+                    statusBadge += `<div><span class="badge bg-secondary-subtle text-secondary border mt-1" style="font-size: 0.65rem;">Dead Stock</span></div>`;
+                }
 
                 let rowHtml = `
                 <tr>
                     <td class="text-muted" style="font-size:.72rem;">${i + 1}</td>
                     <td><code style="background:#f8fafc; border:1px solid #e2e8f0; border-radius:4px; padding:1px 5px; font-size:.72rem;">${row.item_code || ''}</code></td>
-                    <td class="fw-semibold">${row.item_name}</td>
+                    <td>${itemDisplayHtml}</td>
                     <td>${row.category_name}</td>
                     <td><span class="badge bg-light text-dark border">${row.unit_name}</span></td>
                     <td class="text-center fw-bold text-primary">${row.formatted_stock}</td>
@@ -492,7 +602,7 @@ $(document).ready(function() {
                 <tr>
                     <td class="text-muted" style="font-size:.72rem;">${i + 1}</td>
                     <td><code style="background:#f8fafc; border:1px solid #e2e8f0; border-radius:4px; padding:1px 5px; font-size:.72rem;">${row.item_code || ''}</code></td>
-                    <td class="fw-semibold">${row.item_name}</td>
+                    <td>${itemDisplayHtml}</td>
                     <td class="text-end text-muted">${parseFloat(row.initial_stock).toLocaleString()}</td>
                     <td class="text-end text-success">+${parseFloat(row.purchased).toLocaleString()}</td>
                     <td class="text-end text-danger">-${parseFloat(row.sold).toLocaleString()}</td>
@@ -575,11 +685,17 @@ $(document).ready(function() {
         window.print();
     });
 
+    // Auto-apply when Stock Status filter changes
+    $('#stock_status').on('change', function () {
+        fetchStockReport();
+    });
+
     // Reset Filter
     $('#btnResetStockFilter').on('click', function () {
         $('#category_id').val('all');
         $('#warehouse_id').val('all');
         $('#unit_type').val('all');
+        $('#stock_status').val('all');
         $('#date_from').val('');
         $('#date_to').val('');
         $('#product_id').val('all').trigger('change');

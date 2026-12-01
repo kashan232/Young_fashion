@@ -109,6 +109,161 @@ class ReportingController extends Controller
         return view('admin_panel.reporting.item_stock_report', compact('categories', 'warehouses', 'units'));
     }
 
+    /**
+     * Size Wise Stock Report Page
+     */
+    public function size_wise_stock_report()
+    {
+        $categories = Category::orderBy('name')->get();
+        $products   = Product::whereNull('deleted_at')->orderBy('item_name')->select('id', 'item_name', 'item_code', 'color')->get();
+
+        // Collect all distinct colors from product variants & colors table
+        $colorSet = [];
+        foreach ($products as $p) {
+            if (!empty($p->color)) {
+                $decoded = json_decode($p->color, true);
+                if (is_array($decoded)) {
+                    foreach ($decoded as $v) {
+                        $c = trim((string) ($v['color'] ?? ''));
+                        if ($c !== '' && $c !== '-') {
+                            $colorSet[strtolower($c)] = ucwords($c);
+                        }
+                    }
+                }
+            }
+        }
+        $colors = collect(array_values($colorSet))->sort()->values();
+
+        return view('admin_panel.reporting.size_wise_stock_report', compact('categories', 'products', 'colors'));
+    }
+
+    /**
+     * AJAX endpoint for Size Wise Stock Report (Matrix + 5 KPIs)
+     */
+    public function fetchSizeWiseStock(Request $request)
+    {
+        // Reuse fetchItemStock so stock balances are 100% consistent with Item Stock Report
+        $subReq = new Request([
+            'category_id'  => $request->category_id ?: 'all',
+            'product_id'   => $request->product_id ?: 'all',
+            'warehouse_id' => 'all',
+            'unit_type'    => 'all',
+            'stock_status' => 'all',
+            'report_mode'  => 'summary',
+        ]);
+
+        $itemStockPayload = json_decode($this->fetchItemStock($subReq)->getContent(), true);
+        $rawRows = $itemStockPayload['data'] ?? [];
+
+        $colorFilter  = trim((string) ($request->color ?: 'all'));
+        $statusFilter = trim((string) ($request->stock_status ?: 'all'));
+
+        $filteredItems = [];
+        $allSizesMap   = [];
+        $allColorsMap  = [];
+        $totalPairs    = 0;
+        $outOfStockSizes = 0;
+        $lowStockSizes   = 0;
+
+        foreach ($rawRows as $r) {
+            $vColor = trim((string) ($r['variant_color'] ?? '-'));
+            $vSize  = trim((string) ($r['variant_size'] ?? '-'));
+            $bal    = (float) ($r['balance'] ?? 0);
+            $status = $r['status'] ?? 'healthy';
+
+            if ($colorFilter !== 'all' && strcasecmp($vColor, $colorFilter) !== 0) {
+                continue;
+            }
+
+            if ($statusFilter === 'in_stock' && $bal <= 0) {
+                continue;
+            } elseif ($statusFilter === 'low_stock' && $status !== 'low_stock') {
+                continue;
+            } elseif ($statusFilter === 'out_of_stock' && $status !== 'out_of_stock') {
+                continue;
+            }
+
+            $sizeKey = ($vSize !== '' && $vSize !== '-') ? $vSize : 'Std';
+            $allSizesMap[$sizeKey] = true;
+
+            if ($vColor !== '' && $vColor !== '-') {
+                $allColorsMap[strtolower($vColor)] = true;
+            }
+
+            $totalPairs += $bal;
+            if ($status === 'out_of_stock') {
+                $outOfStockSizes++;
+            } elseif ($status === 'low_stock') {
+                $lowStockSizes++;
+            }
+
+            $filteredItems[] = [
+                'product_id'    => $r['id'],
+                'item_code'     => $r['item_code'] ?? '',
+                'product_name'  => $r['product_name'] ?? $r['item_name'],
+                'category_name' => $r['category_name'] ?? 'Standard',
+                'color'         => ($vColor !== '' && $vColor !== '-') ? $vColor : '—',
+                'size'          => $sizeKey,
+                'balance'       => $bal,
+                'status'        => $status,
+            ];
+        }
+
+        // Natural sort sizes (e.g. 38, 39, 40, 41, 42, 43, 44, Std)
+        $sizes = array_keys($allSizesMap);
+        natsort($sizes);
+        $sizes = array_values($sizes);
+
+        // Group into Matrix rows by (product_id + color)
+        $grouped = [];
+        $sizeTotals = array_fill_keys($sizes, 0);
+
+        foreach ($filteredItems as $item) {
+            $groupKey = $item['product_id'] . '::' . strtolower($item['color']);
+            if (!isset($grouped[$groupKey])) {
+                $grouped[$groupKey] = [
+                    'product_id'    => $item['product_id'],
+                    'item_code'     => $item['item_code'],
+                    'product_name'  => $item['product_name'],
+                    'category_name' => $item['category_name'],
+                    'color'         => $item['color'],
+                    'sizes'         => [],
+                    'total_qty'     => 0,
+                ];
+            }
+
+            $sz = $item['size'];
+            if (!isset($grouped[$groupKey]['sizes'][$sz])) {
+                $grouped[$groupKey]['sizes'][$sz] = [
+                    'qty'    => 0,
+                    'status' => $item['status'],
+                ];
+            }
+            $grouped[$groupKey]['sizes'][$sz]['qty'] += $item['balance'];
+            // Preserve worst status if multiple variants share size+color
+            if ($item['status'] === 'out_of_stock' || ($item['status'] === 'low_stock' && $grouped[$groupKey]['sizes'][$sz]['status'] === 'healthy')) {
+                $grouped[$groupKey]['sizes'][$sz]['status'] = $item['status'];
+            }
+
+            $grouped[$groupKey]['total_qty'] += $item['balance'];
+            $sizeTotals[$sz] += $item['balance'];
+        }
+
+        return response()->json([
+            'kpis' => [
+                'total_pairs'        => $totalPairs,
+                'total_sizes'        => count($sizes),
+                'total_colors'       => count($allColorsMap),
+                'out_of_stock_sizes' => $outOfStockSizes,
+                'low_stock_sizes'    => $lowStockSizes,
+            ],
+            'sizes'       => $sizes,
+            'rows'        => array_values($grouped),
+            'size_totals' => $sizeTotals,
+            'grand_total' => $totalPairs,
+        ]);
+    }
+
     // AJAX endpoint to fetch report rows
     public function fetchItemStock(Request $request)
     {
@@ -116,6 +271,7 @@ class ReportingController extends Controller
         $categoryId  = $request->category_id;
         $warehouseId = $request->warehouse_id;
         $unitType    = $request->unit_type; // 'all', 'cartons_pcs', 'weight_kg', 'area_m2'
+        $stockStatus = $request->stock_status ?: 'all'; // 'all', 'low_stock', 'out_of_stock', 'dead_stock'
         $reportMode  = $request->report_mode ?: 'summary'; // 'summary' vs 'ledger'
         $dateFrom    = $request->date_from;
         $dateTo      = $request->date_to;
@@ -143,10 +299,16 @@ class ReportingController extends Controller
         $products = $productsQuery->orderBy('item_name')->get();
 
         $rows = [];
-        $grandTotalValue   = 0;
-        $totalCurrentStock = 0;
-        $totalAdjustments  = 0;
-        $totalSoldAmount   = 0;
+        $grandTotalValue    = 0;
+        $totalStockSaleValue = 0;
+        $totalCurrentStock  = 0;
+        $totalAdjustments   = 0;
+        $totalSoldAmount    = 0;
+        $stockItemsCount    = 0;
+        $stockCategoryIds   = [];
+        $lowStockCount      = 0;
+        $outOfStockCount    = 0;
+        $deadStockCount     = 0;
 
         foreach ($products as $product) {
             // Determine default purchase price per piece
@@ -355,10 +517,35 @@ class ReportingController extends Controller
                     $averagePrice = $totalQtyIn > 0 ? ($totalAmountIn / $totalQtyIn) : $vPurchPrice;
 
                     $stockValue = $balance * $averagePrice;
-                    $grandTotalValue += $stockValue;
-                    $totalCurrentStock += $balance;
-                    $totalAdjustments  += $adjustments;
-                    $totalSoldAmount   += $saleAmount;
+                    $vSalePrice = (float) ($v['sale_price'] ?? $product->sale_price_per_piece ?? $product->sale_price_per_box ?? 0);
+                    $stockSaleValue = $balance * $vSalePrice;
+
+                    $grandTotalValue     += $stockValue;
+                    $totalStockSaleValue += $stockSaleValue;
+                    $totalCurrentStock   += $balance;
+                    $totalAdjustments    += $adjustments;
+                    $totalSoldAmount     += $saleAmount;
+
+                    // Stock Status Badge
+                    $vAlert = (float) ($v['alert'] ?? $product->alert_quantity ?? 0);
+                    $status = 'healthy';
+                    if ($balance <= 0) {
+                        $status = 'out_of_stock';
+                        $outOfStockCount++;
+                    } elseif ($vAlert > 0 && $balance <= $vAlert) {
+                        $status = 'low_stock';
+                        $lowStockCount++;
+                    }
+
+                    if ($balance > 0) {
+                        $stockItemsCount++;
+                        if ($product->category_id) {
+                            $stockCategoryIds[$product->category_id] = true;
+                        }
+                        if ($sold <= 0) {
+                            $deadStockCount++;
+                        }
+                    }
 
                     if ($isCartonMode && $ppb > 1) {
                         $cartons = floor($balance / $ppb);
@@ -377,44 +564,60 @@ class ReportingController extends Controller
                         $cartonDisplay = '—';
                     }
 
-                    // Stock Status Badge
-                    $status = 'healthy';
-                    if ($balance <= 0) $status = 'out_of_stock';
-                    elseif ($product->alert_quantity && $balance < $product->alert_quantity) $status = 'low_stock';
+                    // Stock Status Badge (already computed above with variant alert support)
 
-                    $cleanItemName = $vName;
-                    if ($vName === $product->item_name) {
-                        $variantSuffix = [];
-                        if ($vSize && $vSize !== '-') $variantSuffix[] = $vSize;
-                        if ($vColor && $vColor !== '-') $variantSuffix[] = $vColor;
-                        if (!empty($variantSuffix)) {
-                            $cleanItemName .= ' (' . implode(' | ', $variantSuffix) . ')';
-                        }
+                    $isDeadStock = ($balance > 0 && $sold <= 0);
+                    $includeRow = true;
+                    if ($stockStatus === 'low_stock') {
+                        $includeRow = ($status === 'low_stock');
+                    } elseif ($stockStatus === 'out_of_stock') {
+                        $includeRow = ($status === 'out_of_stock');
+                    } elseif ($stockStatus === 'dead_stock') {
+                        $includeRow = $isDeadStock;
+                    }
+
+                    if (!$includeRow) {
+                        continue;
+                    }
+
+                    $cleanItemName = $product->item_name;
+                    $variantSuffix = [];
+                    if ($vSize && $vSize !== '-') $variantSuffix[] = 'Size: ' . $vSize;
+                    if ($vColor && $vColor !== '-') $variantSuffix[] = $vColor;
+                    if (!empty($variantSuffix)) {
+                        $cleanItemName .= ' (' . implode(' | ', $variantSuffix) . ')';
+                    } elseif ($vName && $vName !== $product->item_name) {
+                        $cleanItemName .= ' - ' . $vName;
                     }
 
                     $rows[] = [
-                        'id'              => $product->id,
-                        'item_code'       => $product->item_code,
-                        'item_name'       => $cleanItemName,
-                        'category_name'   => $product->category_relation->name ?? 'Standard',
-                        'unit_name'       => $vUnitName,
-                        'size_mode'       => $sizeMode,
-                        'initial_stock'   => $initial,
-                        'purchased'       => $purchased,
-                        'purchase_amount' => $purchaseAmount,
-                        'sold'            => $sold,
-                        'sale_amount'     => $saleAmount,
-                        'returned_qty'    => $returnedQty,
+                        'id'                 => $product->id,
+                        'item_code'          => $product->item_code,
+                        'product_name'       => $product->item_name,
+                        'variant_name'       => $vName,
+                        'variant_size'       => $vSize,
+                        'variant_color'      => $vColor,
+                        'item_name'          => $cleanItemName,
+                        'category_name'      => $product->category_relation->name ?? 'Standard',
+                        'unit_name'          => $vUnitName,
+                        'size_mode'          => $sizeMode,
+                        'initial_stock'      => $initial,
+                        'purchased'          => $purchased,
+                        'purchase_amount'    => $purchaseAmount,
+                        'sold'               => $sold,
+                        'sale_amount'        => $saleAmount,
+                        'returned_qty'       => $returnedQty,
                         'purch_returned_qty' => $pReturned,
-                        'adjustments'     => $adjustments,
-                        'balance'         => $balance,
-                        'formatted_stock' => $formattedStock,
-                        'carton_display'  => $cartonDisplay,
-                        'cartons'         => $cartons,
-                        'loose'           => $loose,
-                        'average_price'   => $averagePrice,
-                        'stock_value'     => $stockValue,
-                        'status'          => $status,
+                        'adjustments'        => $adjustments,
+                        'balance'            => $balance,
+                        'formatted_stock'    => $formattedStock,
+                        'carton_display'     => $cartonDisplay,
+                        'cartons'            => $cartons,
+                        'loose'              => $loose,
+                        'average_price'      => $averagePrice,
+                        'stock_value'        => $stockValue,
+                        'status'             => $status,
+                        'is_dead_stock'      => $isDeadStock,
                     ];
                 }
             } else {
@@ -481,10 +684,34 @@ class ReportingController extends Controller
                 $averagePrice   = $totalQtyIn > 0 ? ($totalAmountIn / $totalQtyIn) : $productPurchPrice;
 
                 $stockValue        = $balance * $averagePrice;
-                $grandTotalValue  += $stockValue;
-                $totalCurrentStock += $balance;
-                $totalAdjustments  += $adjustments;
-                $totalSoldAmount   += $saleAmount;
+                $prodSalePrice     = (float) ($product->sale_price_per_piece ?: $product->sale_price_per_box ?: 0);
+                $stockSaleValue    = $balance * $prodSalePrice;
+
+                $grandTotalValue     += $stockValue;
+                $totalStockSaleValue += $stockSaleValue;
+                $totalCurrentStock   += $balance;
+                $totalAdjustments    += $adjustments;
+                $totalSoldAmount     += $saleAmount;
+
+                // Stock Status Badge
+                $status = 'healthy';
+                if ($balance <= 0) {
+                    $status = 'out_of_stock';
+                    $outOfStockCount++;
+                } elseif ($product->alert_quantity && $balance <= $product->alert_quantity) {
+                    $status = 'low_stock';
+                    $lowStockCount++;
+                }
+
+                if ($balance > 0) {
+                    $stockItemsCount++;
+                    if ($product->category_id) {
+                        $stockCategoryIds[$product->category_id] = true;
+                    }
+                    if ($sold <= 0) {
+                        $deadStockCount++;
+                    }
+                }
 
                 // Cartons / Loose
                 $isCartonMode = ($product->size_mode === 'by_cartons' || strtolower($unitName) === 'carton');
@@ -506,44 +733,63 @@ class ReportingController extends Controller
                     $cartonDisplay = '—';
                 }
 
-                // Stock Status Badge
-                $status = 'healthy';
-                if ($balance <= 0) $status = 'out_of_stock';
-                elseif ($product->alert_quantity && $balance < $product->alert_quantity) $status = 'low_stock';
+                // Stock Status Badge (already computed above)
+                $isDeadStock = ($balance > 0 && $sold <= 0);
+                $includeRow = true;
+                if ($stockStatus === 'low_stock') {
+                    $includeRow = ($status === 'low_stock');
+                } elseif ($stockStatus === 'out_of_stock') {
+                    $includeRow = ($status === 'out_of_stock');
+                } elseif ($stockStatus === 'dead_stock') {
+                    $includeRow = $isDeadStock;
+                }
 
-                $rows[] = [
-                    'id'              => $product->id,
-                    'item_code'       => $product->item_code,
-                    'item_name'       => $product->item_name,
-                    'category_name'   => $product->category_relation->name ?? 'Standard',
-                    'unit_name'       => $unitName,
-                    'size_mode'       => $sizeMode,
-                    'initial_stock'   => $initial,
-                    'purchased'       => $purchased,
-                    'purchase_amount' => $purchaseAmount,
-                    'sold'            => $sold,
-                    'sale_amount'     => $saleAmount,
-                    'returned_qty'    => $returnedQty,
-                    'purch_returned_qty' => $pReturned,
-                    'adjustments'     => $adjustments,
-                    'balance'         => $balance,
-                    'formatted_stock' => $formattedStock,
-                    'carton_display'  => $cartonDisplay,
-                    'cartons'         => $cartons,
-                    'loose'           => $loose,
-                    'average_price'   => $averagePrice,
-                    'stock_value'     => $stockValue,
-                    'status'          => $status,
-                ];
+                if ($includeRow) {
+                    $rows[] = [
+                        'id'                 => $product->id,
+                        'item_code'          => $product->item_code,
+                        'product_name'       => $product->item_name,
+                        'variant_name'       => null,
+                        'variant_size'       => '-',
+                        'variant_color'      => '-',
+                        'item_name'          => $product->item_name,
+                        'category_name'      => $product->category_relation->name ?? 'Standard',
+                        'unit_name'          => $unitName,
+                        'size_mode'          => $sizeMode,
+                        'initial_stock'      => $initial,
+                        'purchased'          => $purchased,
+                        'purchase_amount'    => $purchaseAmount,
+                        'sold'               => $sold,
+                        'sale_amount'        => $saleAmount,
+                        'returned_qty'       => $returnedQty,
+                        'purch_returned_qty' => $pReturned,
+                        'adjustments'        => $adjustments,
+                        'balance'            => $balance,
+                        'formatted_stock'    => $formattedStock,
+                        'carton_display'     => $cartonDisplay,
+                        'cartons'            => $cartons,
+                        'loose'              => $loose,
+                        'average_price'      => $averagePrice,
+                        'stock_value'        => $stockValue,
+                        'status'             => $status,
+                        'is_dead_stock'      => $isDeadStock,
+                    ];
+                }
             }
         }
 
         return response()->json([
-            'data'                  => $rows,
-            'grand_total'           => $grandTotalValue,
-            'total_current_stock'   => $totalCurrentStock,
-            'total_adjustments_qty' => $totalAdjustments,
-            'total_sold_amount'     => $totalSoldAmount,
+            'data'                    => $rows,
+            'grand_total'             => $grandTotalValue,
+            'stock_sale_value'        => $totalStockSaleValue,
+            'total_current_stock'     => $totalCurrentStock,
+            'total_adjustments_qty'   => $totalAdjustments,
+            'total_sold_amount'       => $totalSoldAmount,
+            'stock_items_count'       => $stockItemsCount,
+            'stock_categories_count'  => count($stockCategoryIds),
+            'low_stock_count'         => $lowStockCount,
+            'out_of_stock_count'      => $outOfStockCount,
+            'dead_stock_count'        => $deadStockCount,
         ]);
     }
 
@@ -2232,6 +2478,7 @@ class ReportingController extends Controller
         if ($reportType == 'BOTH' || $reportType == 'RECEIVABLE') {
             $custBalances = DB::table('journal_entries')
                 ->where('party_type', \App\Models\Customer::class)
+                ->where('description', 'NOT LIKE', 'Opening Balance%')
                 ->selectRaw('party_id, COALESCE(SUM(debit) - SUM(credit), 0) as balance')
                 ->groupBy('party_id')
                 ->pluck('balance', 'party_id');
@@ -2241,7 +2488,7 @@ class ReportingController extends Controller
                 if ($searchParty && stripos($c->customer_name, $searchParty) === false) continue;
                 if ($searchMobile && stripos($c->mobile, $searchMobile) === false) continue;
                 
-                $balance = (float) ($custBalances[$c->id] ?? 0);
+                $balance = (float) ($c->opening_balance ?? 0) + (float) ($custBalances[$c->id] ?? 0);
                 $parties[] = [
                     'code' => sprintf("C%04d", $c->id),
                     'title' => $c->customer_name,
@@ -2257,6 +2504,7 @@ class ReportingController extends Controller
             $vendorBalances = DB::table('journal_entries')
                 ->where('party_type', \App\Models\Vendor::class)
                 ->where('account_id', $apId)
+                ->where('description', 'NOT LIKE', 'Opening Balance%')
                 ->selectRaw('party_id, COALESCE(SUM(credit) - SUM(debit), 0) as balance')
                 ->groupBy('party_id')
                 ->pluck('balance', 'party_id');
@@ -2266,7 +2514,7 @@ class ReportingController extends Controller
                 if ($searchParty && stripos($v->name, $searchParty) === false) continue;
                 if ($searchMobile && stripos($v->phone, $searchMobile) === false) continue;
                 
-                $balance = (float) ($vendorBalances[$v->id] ?? 0);
+                $balance = (float) ($v->opening_balance ?? 0) + (float) ($vendorBalances[$v->id] ?? 0);
                 $parties[] = [
                     'code' => sprintf("V%04d", $v->id),
                     'title' => $v->name,

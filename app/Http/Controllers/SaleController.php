@@ -140,11 +140,51 @@ class SaleController extends Controller
             ]);
         }
 
-        // Load all customers and users for filter dropdown
-        $customers = Customer::orderBy('customer_name')->get();
+        // Load customers and users for filter dropdown
+        $customers = Customer::select('id', 'customer_name', 'mobile')->orderBy('customer_name')->get();
         $users = $isOwnOnly ? collect([$user]) : User::orderBy('name')->get();
 
         return view('admin_panel.sale.index', compact('sales', 'customers', 'stats', 'users', 'isOwnOnly'));
+    }
+
+    /**
+     * AJAX Select2 customer search for Sale Management (handles 1000+ customers fast)
+     */
+    public function searchCustomers(Request $request)
+    {
+        $term = trim((string) $request->get('q', ''));
+        $page = max(1, (int) $request->get('page', 1));
+        $perPage = 25;
+
+        $query = Customer::query()->select('id', 'customer_name', 'mobile', 'customer_id');
+
+        if ($term !== '') {
+            $query->where(function ($q) use ($term) {
+                $q->where('customer_name', 'like', "%{$term}%")
+                  ->orWhere('mobile', 'like', "%{$term}%")
+                  ->orWhere('customer_id', 'like', "%{$term}%");
+            });
+        }
+
+        $paginator = $query->orderBy('customer_name', 'asc')->paginate($perPage, ['*'], 'page', $page);
+
+        $results = collect($paginator->items())->map(function ($c) {
+            $label = $c->customer_name;
+            if (!empty($c->mobile)) {
+                $label .= ' (' . $c->mobile . ')';
+            }
+            return [
+                'id'   => $c->id,
+                'text' => $label,
+            ];
+        })->values();
+
+        return response()->json([
+            'results'    => $results,
+            'pagination' => [
+                'more' => $paginator->hasMorePages(),
+            ],
+        ]);
     }
 
     public function addsale()

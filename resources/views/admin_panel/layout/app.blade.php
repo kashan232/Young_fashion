@@ -990,6 +990,8 @@
                                         @can('item.stock.report.view')
                                             <li><a href="{{ route('report.item_stock') }}"><i class="fa-solid fa-users"></i>
                                                     Item Stock Report</a></li>
+                                            <li><a href="{{ route('report.size_wise_stock') }}"><i class="fa-solid fa-ruler-combined text-primary"></i>
+                                                    Size Wise Stock Report</a></li>
                                         @endcan
                                         @can('purchase.report.view')
                                             <li><a href="{{ route('report.purchase') }}"><i class="fa-solid fa-users"></i>
@@ -1067,8 +1069,8 @@
                         </li>
                         @endcan
 
-                        <!-- HR Management Menu -->
-                        <li class="nav-item">
+                        <!-- HR Management Menu (Commented Out) -->
+                        {{-- <li class="nav-item">
                             @canany(['hr.departments.view', 'hr.designations.view', 'hr.employees.view',
                                 'hr.attendance.view', 'hr.payroll.view', 'hr.leaves.view', 'hr.salary.structure.view',
                                 'hr.shifts.view', 'hr.holidays.view', 'hr.loans.view', 'hr.biometric.devices.view'])
@@ -1126,7 +1128,7 @@
                                     </ul>
                                 </div>
                             @endcanany
-                        </li>
+                        </li> --}}
                         <!-- User Management Menu -->
                         <li class="nav-item">
                             @canany(['users.view', 'roles.view', 'permissions.view', 'branches.view'])

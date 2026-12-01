@@ -136,9 +136,9 @@ class POSController extends Controller
                     ->get();
 
                 foreach ($variants as $v) {
-                    $size = (isset($v['size']) && $v['size'] !== '-') ? " {$v['size']}" : '';
-                    $color = (isset($v['color']) && $v['color'] !== '-') ? " ({$v['color']})" : '';
-                    $vName = ($v['name'] ?? $p->item_name) . $size . $color;
+                    $size = (isset($v['size']) && $v['size'] !== '' && $v['size'] !== '-') ? " - {$v['size']}" : '';
+                    $color = (isset($v['color']) && $v['color'] !== '' && $v['color'] !== '-') ? " ({$v['color']})" : '';
+                    $vName = $p->item_name . $size . $color;
                     
                     $initial = (float) ($v['stock'] ?? 0);
 

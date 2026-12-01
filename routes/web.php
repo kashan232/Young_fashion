@@ -348,6 +348,7 @@ Route::middleware('auth')->group(function () {
 
     // Route::get('booking/system', [SaleController::class,'booking-system'])->name('booking.index');
     Route::get('sale', [SaleController::class, 'index'])->middleware('permission:sales.view|sales.view_own')->name('sale.index');
+    Route::get('/sales/search-customers', [SaleController::class, 'searchCustomers'])->middleware('permission:sales.view|sales.view_own')->name('sales.search_customers');
     Route::get('sale/create', [SaleController::class, 'addsale'])->middleware('permission:sales.create')->name('sale.add');
     Route::get('/invoice-series/fetch', [SaleController::class, 'fetchInvoiceSeries'])->name('invoice_series.fetch');
     Route::post('/invoice-series/store', [SaleController::class, 'storeInvoiceSeries'])->name('invoice_series.store');
@@ -485,6 +486,8 @@ Route::middleware('auth')->group(function () {
     Route::get('/report/item-stock', [ReportingController::class, 'item_stock_report'])->middleware('permission:item.stock.report.view')->name('report.item_stock');
     Route::post('/report/item-stock-fetch', [ReportingController::class, 'fetchItemStock'])->middleware('permission:item.stock.report.view')->name('report.item_stock.fetch');
     Route::get('/report/item-stock-history/{productId}', [ReportingController::class, 'fetchProductHistory'])->middleware('permission:item.stock.report.view')->name('report.item_stock.history');
+    Route::get('/report/size-wise-stock', [ReportingController::class, 'size_wise_stock_report'])->middleware('permission:item.stock.report.view')->name('report.size_wise_stock');
+    Route::post('/report/size-wise-stock-fetch', [ReportingController::class, 'fetchSizeWiseStock'])->middleware('permission:item.stock.report.view')->name('report.size_wise_stock.fetch');
 
     Route::get('report/purchase', [ReportingController::class, 'purchase_report'])->middleware('permission:purchase.report.view')->name('report.purchase');
     Route::post('report/purchase/fetch', [ReportingController::class, 'fetchPurchaseReport'])->middleware('permission:purchase.report.view')->name('report.purchase.fetch');
