@@ -166,6 +166,9 @@
                         <button type="button" class="btn btn-outline-success btn-sm px-3 fw-bold d-inline-flex align-items-center btnExportExcel" style="height: 32px; border-radius: 6px; font-size: .78rem; margin-right: 8px !important;">
                             <i class="fas fa-file-excel me-1"></i> Excel
                         </button>
+                        <button type="button" class="btn btn-success btn-sm px-3 fw-bold d-inline-flex align-items-center btnWhatsappLedger" style="height: 32px; border-radius: 6px; font-size: .78rem; margin-right: 8px !important; background-color: #16a34a; border-color: #16a34a;">
+                            <i class="fab fa-whatsapp me-1"></i> Whatsapp
+                        </button>
                         <button type="button" class="btn btn-outline-secondary btn-sm px-3 fw-bold d-inline-flex align-items-center btnPrintReport" style="height: 32px; border-radius: 6px; font-size: .78rem;">
                             <i class="fas fa-print me-1"></i> Print
                         </button>
@@ -264,6 +267,9 @@
                             </button>
                             <button type="button" class="btn btn-outline-success btn-sm flex-fill fw-bold btnExportExcel" style="font-size: 11px;">
                                 <i class="fas fa-file-excel me-1"></i> Excel
+                            </button>
+                            <button type="button" class="btn btn-success btn-sm flex-fill fw-bold btnWhatsappLedger" style="font-size: 11px; background-color: #16a34a; border-color: #16a34a;">
+                                <i class="fab fa-whatsapp me-1"></i> Whatsapp
                             </button>
                             <button type="button" class="btn btn-outline-secondary btn-sm flex-fill fw-bold btnPrintReport" style="font-size: 11px;">
                                 <i class="fas fa-print me-1"></i> Print
@@ -482,6 +488,8 @@
                 document.body.removeChild(link);
             });
 
+            let lastVendorLedgerData = null;
+
             function loadLedger() {
                 let vid = $(".vendorSelect").val();
                 let start = $(".startDateInput").val() || '2000-01-01';
@@ -639,11 +647,74 @@
                     $('#pillTotalDebit, #mobPillTotalDebit').text(formattedDebit);
                     $('#pillTotalCredit, #mobPillTotalCredit').text(formattedCredit);
                     $('#pillClosingBalance, #mobPillClosingBalance').text(formattedClosing);
+
+                    lastVendorLedgerData = {
+                        vendor: res.vendor || {},
+                        opening_balance: parseFloat(res.opening_balance || 0),
+                        total_debit: totalDebit,
+                        total_credit: totalCredit,
+                        closing_balance: lastBalance,
+                        transactions: res.transactions || [],
+                        display_start: displayStart,
+                        display_end: displayEnd
+                    };
                 }).fail(function() {
                     $("#loader").hide();
                     alert("Error loading report data.");
                 });
             }
+
+            // Send Vendor Ledger Details via WhatsApp
+            $(document).on('click', '.btnWhatsappLedger', function() {
+                if (!lastVendorLedgerData) {
+                    alert('Please generate the vendor ledger first.');
+                    return;
+                }
+
+                const d = lastVendorLedgerData;
+                const vName = d.vendor.name || 'Vendor';
+                const openLbl = d.opening_balance >= 0 ? 'Cr' : 'Dr';
+                const closeLbl = d.closing_balance >= 0 ? 'Cr' : 'Dr';
+
+                let lines = [];
+                lines.push('*YOUNG FASHION - VENDOR LEDGER STATEMENT*');
+                lines.push('Vendor: *' + vName + '*');
+                lines.push('Period: ' + d.display_start + ' to ' + d.display_end);
+                lines.push('--------------------------------');
+                lines.push('Opening Balance: Rs ' + Math.abs(d.opening_balance).toLocaleString(undefined, {minimumFractionDigits: 2}) + ' ' + openLbl);
+                lines.push('Total Purchases (Cr): Rs ' + d.total_credit.toLocaleString(undefined, {minimumFractionDigits: 2}));
+                lines.push('Total Paid (Dr): Rs ' + d.total_debit.toLocaleString(undefined, {minimumFractionDigits: 2}));
+                lines.push('*Closing Balance: Rs ' + Math.abs(d.closing_balance).toLocaleString(undefined, {minimumFractionDigits: 2}) + ' ' + closeLbl + '*');
+                lines.push('--------------------------------');
+
+                const txns = d.transactions.slice(-15); // Keep URL length safe while showing latest entries
+                if (txns.length > 0) {
+                    lines.push('*Transactions' + (d.transactions.length > 15 ? ' (Last 15)' : '') + ':*');
+                    txns.forEach(function(t) {
+                        let amtPart = '';
+                        if (parseFloat(t.credit) > 0) amtPart += 'Cr: Rs ' + parseFloat(t.credit).toLocaleString(undefined, {minimumFractionDigits: 2});
+                        if (parseFloat(t.debit) > 0) amtPart += (amtPart ? ' | ' : '') + 'Dr: Rs ' + parseFloat(t.debit).toLocaleString(undefined, {minimumFractionDigits: 2});
+                        let balVal = parseFloat(t.balance || 0);
+                        let balStr = 'Rs ' + Math.abs(balVal).toLocaleString(undefined, {minimumFractionDigits: 2}) + ' ' + (balVal >= 0 ? 'Cr' : 'Dr');
+                        lines.push('- ' + t.date + (t.invoice && t.invoice !== '-' ? ' (' + t.invoice + ')' : '') + ': ' + amtPart + ' -> Bal: ' + balStr);
+                    });
+                    lines.push('--------------------------------');
+                }
+
+                lines.push('Please review the above statement and let us know if any correction is needed.');
+
+                const waText = lines.join('\n');
+                let rawPhone = (d.vendor.phone || '').replace(/[^0-9]/g, '');
+                if (rawPhone.startsWith('03')) {
+                    rawPhone = '92' + rawPhone.substring(1);
+                }
+
+                const waUrl = rawPhone
+                    ? 'https://wa.me/' + rawPhone + '?text=' + encodeURIComponent(waText)
+                    : 'https://wa.me/?text=' + encodeURIComponent(waText);
+
+                window.open(waUrl, '_blank');
+            });
 
             function formatDisplayDate(dateStr) {
                 if (!dateStr) return '-';

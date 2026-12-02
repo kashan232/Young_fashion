@@ -592,7 +592,7 @@ class POSController extends Controller
 
     public function searchInvoice(Request $request)
     {
-        $term = trim($request->input('invoice_no'));
+        $term = ltrim(trim((string) $request->input('invoice_no')), '#');
         if (!$term) {
             return response()->json(['error' => 'Please enter an invoice number.'], 422);
         }
@@ -603,7 +603,22 @@ class POSController extends Controller
             ->whereIn('sale_status', ['posted', 'returned'])
             ->first();
 
-        // 2. If not found, search variations of invoice_no (e.g. 0357, 357, INV-357, etc.)
+        // 2. If purely numeric (e.g. #4 or 4 from Bill# column), check exact ID or padded INV-0004 first
+        if (!$sale && is_numeric($term)) {
+            $padded4 = 'INV-' . str_pad((int)$term, 4, '0', STR_PAD_LEFT);
+            $padded5 = 'INV-' . str_pad((int)$term, 5, '0', STR_PAD_LEFT);
+            $sale = \App\Models\Sale::with(['items.product'])
+                ->where(function ($q) use ($term, $padded4, $padded5) {
+                    $q->where('id', (int)$term)
+                      ->orWhere('invoice_no', $padded4)
+                      ->orWhere('invoice_no', $padded5);
+                })
+                ->whereIn('sale_status', ['posted', 'returned'])
+                ->orderByRaw('CASE WHEN id = ? THEN 0 ELSE 1 END', [(int)$term])
+                ->first();
+        }
+
+        // 3. Partial / variation invoice_no match
         if (!$sale) {
             $numericOnly = preg_replace('/[^0-9]/', '', $term);
             $cleanTerm = strtoupper(str_replace([' ', '_'], ['-', '-'], $term));
@@ -627,14 +642,6 @@ class POSController extends Controller
                 })
                 ->whereIn('sale_status', ['posted', 'returned'])
                 ->orderBy('id', 'desc')
-                ->first();
-        }
-
-        // 3. Fallback: Search by primary database ID only if term is numeric and NO invoice_no matched
-        if (!$sale && is_numeric($term)) {
-            $sale = \App\Models\Sale::with(['items.product'])
-                ->where('id', (int)$term)
-                ->whereIn('sale_status', ['posted', 'returned'])
                 ->first();
         }
 

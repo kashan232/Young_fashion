@@ -90,7 +90,7 @@ class ReportingController extends Controller
 
         $rows = $products;
 
-        return view('admin_panel.Reporting.onhand', compact('rows', 'warehouses', 'warehouseId', 'categories', 'brands', 'allColors', 'allSizes'));
+        return view('admin_panel.reporting.onhand', compact('rows', 'warehouses', 'warehouseId', 'categories', 'brands', 'allColors', 'allSizes'));
     }
 
     public function item_stock_report()
@@ -304,13 +304,15 @@ class ReportingController extends Controller
         $totalCurrentStock  = 0;
         $totalAdjustments   = 0;
         $totalSoldAmount    = 0;
-        $stockItemsCount    = 0;
+        $stockProductIds    = [];
         $stockCategoryIds   = [];
         $lowStockCount      = 0;
         $outOfStockCount    = 0;
         $deadStockCount     = 0;
+        $ninetyDaysAgo      = now()->subDays(90);
 
         foreach ($products as $product) {
+            $isProductOlderThan90Days = $product->created_at && \Carbon\Carbon::parse($product->created_at)->lte($ninetyDaysAgo);
             // Determine default purchase price per piece
             $productPurchPrice = 0;
             if ($product->size_mode === 'by_size' || $product->size_mode === 'by_m2') {
@@ -475,12 +477,40 @@ class ReportingController extends Controller
                         }
                     }
 
-                    // Sold for variant
-                    $sold = 0; $saleAmount = 0;
+                    // Sold for variant (in selected period + in last 90 days for Dead Stock check)
+                    $sold = 0; $saleAmount = 0; $soldLast90Days = 0;
                     foreach ($salesList as $sItem) {
                         if ($this->matchSaleItemToVariant($sItem, $v)) {
                             $sold += (float) $sItem->total_pieces;
                             $saleAmount += (float) $sItem->total;
+                        }
+                    }
+                    if ($isProductOlderThan90Days) {
+                        $recentPosSold = DB::table('sale_items')
+                            ->where('product_id', $product->id)
+                            ->where('created_at', '>=', $ninetyDaysAgo)
+                            ->select('total_pieces', 'color')
+                            ->get();
+                        foreach ($recentPosSold as $rs) {
+                            if ($this->matchSaleItemToVariant($rs, $v)) {
+                                $soldLast90Days += (float) $rs->total_pieces;
+                            }
+                        }
+                        $recentWebSold = DB::table('ecommerce_order_items as eoi')
+                            ->join('ecommerce_orders as eo', 'eo.id', '=', 'eoi.ecommerce_order_id')
+                            ->where('eoi.product_id', $product->id)
+                            ->where('eo.is_stock_deducted', 1)
+                            ->where('eo.created_at', '>=', $ninetyDaysAgo)
+                            ->select('eoi.quantity as total_pieces', 'eoi.color', 'eoi.size')
+                            ->get();
+                        foreach ($recentWebSold as $ws) {
+                            $wsCopy = (object) [
+                                'total_pieces' => $ws->total_pieces,
+                                'color' => json_encode(['color' => $ws->color ?: '-', 'size' => $ws->size ?: '-']),
+                            ];
+                            if ($this->matchSaleItemToVariant($wsCopy, $v)) {
+                                $soldLast90Days += (float) $ws->total_pieces;
+                            }
                         }
                     }
 
@@ -537,12 +567,13 @@ class ReportingController extends Controller
                         $lowStockCount++;
                     }
 
+                    $isDeadStock = ($balance > 0 && $isProductOlderThan90Days && $soldLast90Days <= 0);
                     if ($balance > 0) {
-                        $stockItemsCount++;
+                        $stockProductIds[$product->id] = true;
                         if ($product->category_id) {
                             $stockCategoryIds[$product->category_id] = true;
                         }
-                        if ($sold <= 0) {
+                        if ($isDeadStock) {
                             $deadStockCount++;
                         }
                     }
@@ -565,8 +596,6 @@ class ReportingController extends Controller
                     }
 
                     // Stock Status Badge (already computed above with variant alert support)
-
-                    $isDeadStock = ($balance > 0 && $sold <= 0);
                     $includeRow = true;
                     if ($stockStatus === 'low_stock') {
                         $includeRow = ($status === 'low_stock');
@@ -703,12 +732,27 @@ class ReportingController extends Controller
                     $lowStockCount++;
                 }
 
+                $soldLast90Days = 0;
+                if ($isProductOlderThan90Days) {
+                    $soldLast90Days = (float) DB::table('sale_items')
+                        ->where('product_id', $product->id)
+                        ->where('created_at', '>=', $ninetyDaysAgo)
+                        ->sum('total_pieces');
+                    $soldLast90Days += (float) DB::table('ecommerce_order_items as eoi')
+                        ->join('ecommerce_orders as eo', 'eo.id', '=', 'eoi.ecommerce_order_id')
+                        ->where('eoi.product_id', $product->id)
+                        ->where('eo.is_stock_deducted', 1)
+                        ->where('eo.created_at', '>=', $ninetyDaysAgo)
+                        ->sum('eoi.quantity');
+                }
+                $isDeadStock = ($balance > 0 && $isProductOlderThan90Days && $soldLast90Days <= 0);
+
                 if ($balance > 0) {
-                    $stockItemsCount++;
+                    $stockProductIds[$product->id] = true;
                     if ($product->category_id) {
                         $stockCategoryIds[$product->category_id] = true;
                     }
-                    if ($sold <= 0) {
+                    if ($isDeadStock) {
                         $deadStockCount++;
                     }
                 }
@@ -734,7 +778,6 @@ class ReportingController extends Controller
                 }
 
                 // Stock Status Badge (already computed above)
-                $isDeadStock = ($balance > 0 && $sold <= 0);
                 $includeRow = true;
                 if ($stockStatus === 'low_stock') {
                     $includeRow = ($status === 'low_stock');
@@ -785,7 +828,7 @@ class ReportingController extends Controller
             'total_current_stock'     => $totalCurrentStock,
             'total_adjustments_qty'   => $totalAdjustments,
             'total_sold_amount'       => $totalSoldAmount,
-            'stock_items_count'       => $stockItemsCount,
+            'stock_items_count'       => count($stockProductIds),
             'stock_categories_count'  => count($stockCategoryIds),
             'low_stock_count'         => $lowStockCount,
             'out_of_stock_count'      => $outOfStockCount,

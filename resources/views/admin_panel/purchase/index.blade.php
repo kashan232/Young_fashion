@@ -262,22 +262,12 @@
                         <p class="text-muted mb-0 small">View and manage your purchase invoices</p>
                     </div>
                     <div class="purch-hdr-actions">
-                        <button type="button" class="btn btn-outline-info px-3 shadow-sm fw-semibold d-inline-flex align-items-center gap-1.5 justify-content-center"
-                            data-bs-toggle="modal" data-bs-target="#purchaseDifferenceModal" data-toggle="modal" data-target="#purchaseDifferenceModal" 
-                            style="border-radius: 8px; border-color: #38bdf8; color: #0284c7; background: #f0f9ff;" title="Quick aur Add Purchase me fark samjhein">
-                            <i class="fas fa-question-circle"></i> Quick vs Add Purchase?
-                        </button>
-
                         <a class="btn btn-outline-danger px-3 shadow-sm fw-medium d-inline-flex align-items-center gap-1 justify-content-center"
                             href="{{ route('purchase.return.index') }}" style="border-radius: 8px;">
                             <i class="fas fa-undo"></i> Returns
                         </a>
 
                         @can('purchases.create')
-                            <a class="btn btn-success px-3 shadow-sm fw-medium d-inline-flex align-items-center gap-1 justify-content-center"
-                                href="{{ route('purchase.quick_create') }}" style="border-radius: 8px;">
-                                <i class="fas fa-bolt"></i> Quick Purchase
-                            </a>
                             <a class="btn btn-primary px-3 shadow-sm fw-medium d-inline-flex align-items-center gap-1 justify-content-center"
                                 href="{{ route('add_purchase') }}" style="border-radius: 8px;">
                                 <i class="fas fa-plus"></i> Add Purchase

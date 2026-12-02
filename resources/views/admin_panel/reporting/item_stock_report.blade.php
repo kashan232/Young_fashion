@@ -197,9 +197,9 @@
             <div class="kpi-sub-icon" style="background: #fee2e2; color: #dc2626;"><i class="fas fa-times-circle"></i></div>
         </div>
 
-        <div class="kpi-sub-card" style="border-left: 4px solid #64748b;">
+        <div class="kpi-sub-card" style="border-left: 4px solid #64748b;" title="Items with stock > 0 and no sales in 90+ days">
             <div>
-                <div class="kpi-sub-lbl">Dead Stock</div>
+                <div class="kpi-sub-lbl">Dead Stock <small class="text-muted">(90d+)</small></div>
                 <div class="kpi-sub-val text-secondary" id="kpiDeadStock">0</div>
             </div>
             <div class="kpi-sub-icon" style="background: #f1f5f9; color: #475569;"><i class="fas fa-hourglass-end"></i></div>

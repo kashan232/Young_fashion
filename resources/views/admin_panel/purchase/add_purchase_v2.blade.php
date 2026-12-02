@@ -534,9 +534,21 @@
                             </div>
                         </div>
 
-                        <div class="col-md-12 mt-2">
+                        <div class="col-md-8 mt-2">
                             <label class="form-label fw-bold mb-1 text-muted small">M.Bill / Remarks</label>
                             <input type="text" class="form-control" name="note" id="remarks" placeholder="Optional notes...">
+                        </div>
+                        <div class="col-md-4 mt-2">
+                            <label class="form-label fw-bold mb-1 text-muted small">
+                                <i class="bi bi-building text-primary me-1"></i> Warehouse / Shop
+                            </label>
+                            <select name="warehouse_id" id="warehouse_id" class="form-select" required>
+                                @foreach($Warehouse as $wh)
+                                    <option value="{{ $wh->id }}" {{ $loop->first ? 'selected' : '' }}>
+                                        {{ $wh->warehouse_name }}
+                                    </option>
+                                @endforeach
+                            </select>
                         </div>
                     </div>
 
@@ -560,8 +572,6 @@
                             </div>
                         </div>
                     </div>
-
-                    <input type="hidden" name="warehouse_id" value="{{ $Warehouse->first()->id ?? 1 }}">
                 </div>
 
                 {{-- PURCHASE ITEMS (CLEAN FOOTWEAR/FASHION TABLE) --}}

@@ -858,8 +858,8 @@
             <div class="pos-cart-panel">
                 <form id="posCheckoutForm" autocomplete="off" style="flex: 1; display: flex; flex-direction: column; margin-bottom: 0;">
                     @csrf
-                    <!-- Store action mirror -->
-                    <input type="hidden" name="action" value="post">
+                    <!-- Store action mirror (post = Completed, draft = Hold) -->
+                    <input type="hidden" name="action" id="posActionInput" value="post">
                     
                     <div class="pos-cart-header">
                         <div class="d-flex align-items-center gap-2">
@@ -912,30 +912,36 @@
                     <!-- CHECKOUT SECTION -->
                     <div class="pos-checkout-section">
                         <!-- Customer Toggle -->
-                        <div class="customer-toggle-btns">
-                            <button type="button" class="toggle-btn active" id="btnToggleWalkin">Walk-in</button>
-                            <button type="button" class="toggle-btn" id="btnToggleRegistered">Registered</button>
-                        </div>
                         <input type="hidden" name="is_walkin" id="isWalkinInput" value="1">
+                        <input type="hidden" name="walkin_name" id="walkinNameInput" value="Walking Customer">
+                        <input type="hidden" name="customer" id="customerSelect" value="">
                         
                         <div class="row g-2 mb-2">
-                            <!-- Customer Selection -->
+                            <!-- Unified Customer Selection (Walking + Registered + Type-to-Search + View + Add) -->
                             <div class="col-12">
-                                <div class="form-group" id="walkinNameGroup">
-                                    <label>Customer Name</label>
-                                    <input type="text" name="walkin_name" id="walkinNameInput" class="pos-input" placeholder="Name" value="Walking Customer">
+                                <div class="d-flex justify-content-between align-items-center mb-1">
+                                    <label class="mb-0">Customer Name</label>
+                                    <span id="posCustomerDuesBadge" class="badge bg-danger text-white d-none" style="font-size: 10.5px;">
+                                        Dues: Rs <span id="posCustomerDuesVal">0.00</span>
+                                    </span>
                                 </div>
-                                <div class="form-group d-none" id="registeredCustomerGroup">
-                                    <label class="d-flex justify-content-between align-items-center w-100" style="margin-bottom: 2px;">
-                                        Customer
-                                        <a href="javascript:void(0)" data-toggle="modal" data-target="#newCustomerModal" class="text-primary text-decoration-none" style="font-size: 11px;"><i class="fas fa-plus"></i> New</a>
-                                    </label>
-                                    <select class="form-select select2" name="customer" id="customerSelect" style="width: 100%;">
-                                        <option value="" selected disabled>Select</option>
-                                        @foreach ($customers as $c)
-                                            <option value="{{ $c->id }}">{{ $c->customer_name }}</option>
-                                        @endforeach
-                                    </select>
+                                <div class="d-flex align-items-center" style="gap: 5px;">
+                                    <div style="flex: 1; min-width: 0;">
+                                        <select class="form-select select2" id="unifiedCustomerSelect" style="width: 100%;">
+                                            <option value="walkin" selected>Walking Customer</option>
+                                            @foreach ($customers as $c)
+                                                <option value="{{ $c->id }}" data-registered="1">
+                                                    {{ $c->customer_name }}{{ !empty($c->mobile) ? ' (' . $c->mobile . ')' : '' }}
+                                                </option>
+                                            @endforeach
+                                        </select>
+                                    </div>
+                                    <button type="button" class="btn btn-outline-primary btn-sm d-flex align-items-center justify-content-center" id="btnViewPosCustomer" title="View Customer Profile & Previous Dues" style="height: 36px; width: 36px; border-radius: 6px; flex-shrink: 0;">
+                                        <i class="fas fa-eye"></i>
+                                    </button>
+                                    <button type="button" class="btn btn-primary btn-sm d-flex align-items-center justify-content-center" data-toggle="modal" data-target="#newCustomerModal" title="Add New Customer" style="height: 36px; width: 36px; border-radius: 6px; flex-shrink: 0;">
+                                        <i class="fas fa-plus"></i>
+                                    </button>
                                 </div>
                             </div>
                         </div>
@@ -1011,9 +1017,31 @@
                         <input type="hidden" name="total_extra_cost" id="backendExtraDiscount" value="0">
                         <input type="hidden" name="warehouse_id[]" id="backendWarehouseId" value="1">
                         
-                        <button type="submit" class="btn-checkout" id="btnPOSSubmit" disabled>
-                            <i class="fas fa-check-circle me-1"></i> Submit & Print
-                        </button>
+                        <!-- Order Status: Completed / Hold -->
+                        <div class="d-flex align-items-center justify-content-between mb-2 px-2 py-2 rounded" style="background: #f1f5f9; border: 1px solid #cbd5e1;">
+                            <span class="fw-bold text-dark" style="font-size: 12px;">Order Status:</span>
+                            <div class="d-flex align-items-center" style="gap: 6px;">
+                                <button type="button" class="btn btn-sm pos-order-status-btn active fw-bold" data-status="post" style="background: #16a34a; color: #fff; border-radius: 6px; font-size: 11.5px; padding: 4px 10px;">
+                                    <i class="fas fa-check-circle me-1"></i> Completed
+                                </button>
+                                <button type="button" class="btn btn-sm pos-order-status-btn fw-bold" data-status="draft" style="background: #ffffff; color: #b45309; border: 1px solid #f59e0b; border-radius: 6px; font-size: 11.5px; padding: 4px 10px;">
+                                    <i class="fas fa-pause-circle me-1"></i> Hold
+                                </button>
+                            </div>
+                        </div>
+
+                        <!-- Action: Whatsapp / Print / Save -->
+                        <div class="d-flex align-items-center mb-1" style="gap: 6px;">
+                            <button type="button" class="btn fw-bold text-white pos-action-btn flex-fill" id="btnPOSWhatsapp" data-mode="whatsapp" disabled style="background: #16a34a; border-radius: 6px; height: 40px; font-size: 12.5px;">
+                                <i class="fab fa-whatsapp me-1"></i> Whatsapp
+                            </button>
+                            <button type="button" class="btn fw-bold text-white pos-action-btn flex-fill" id="btnPOSSubmit" data-mode="print" disabled style="background: #0d9488; border-radius: 6px; height: 40px; font-size: 12.5px;">
+                                <i class="fas fa-print me-1"></i> Print
+                            </button>
+                            <button type="button" class="btn fw-bold text-white pos-action-btn flex-fill" id="btnPOSSave" data-mode="save" disabled style="background: #ca8a04; border-radius: 6px; height: 40px; font-size: 12.5px;">
+                                <i class="fas fa-save me-1"></i> Save
+                            </button>
+                        </div>
                     </div>
                 </form>
             </div>
@@ -1056,6 +1084,61 @@
             </div>
             <div class="modal-footer py-2">
                 <button type="button" class="btn btn-secondary btn-sm" data-dismiss="modal">Close</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- CUSTOMER PROFILE & DUES MODAL -->
+<div class="modal fade" id="posCustomerProfileModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content border-0 shadow-lg" style="border-radius: 14px; overflow: hidden;">
+            <div class="modal-header bg-dark text-white py-2 px-3">
+                <h5 class="modal-title fs-6 mb-0"><i class="fas fa-user-circle me-2"></i>Customer Profile &amp; Previous Dues</h5>
+                <button type="button" class="close text-white" data-dismiss="modal" aria-label="Close" style="border: none; background: transparent; font-size: 22px;">
+                    <span aria-hidden="true">&times;</span>
+                </button>
+            </div>
+            <div class="modal-body p-3">
+                <div class="d-flex align-items-center justify-content-between p-3 mb-3 rounded" style="background: #fef2f2; border: 1px solid #fecaca;">
+                    <div>
+                        <div class="small text-uppercase fw-bold text-danger" style="font-size: 11px;">Previous Dues (Receivable)</div>
+                        <div class="fs-4 fw-bold text-danger" id="cpPrevBalance">Rs 0.00</div>
+                    </div>
+                    <div class="text-end">
+                        <div class="small text-muted" style="font-size: 11px;">Credit Limit</div>
+                        <div class="fw-bold text-dark" id="cpBalanceRange">Rs 0.00</div>
+                    </div>
+                </div>
+
+                <table class="table table-sm table-borderless mb-0" style="font-size: 13px;">
+                    <tr>
+                        <td class="text-muted fw-semibold" style="width: 120px;">Customer ID:</td>
+                        <td class="fw-bold text-dark" id="cpCode">—</td>
+                    </tr>
+                    <tr>
+                        <td class="text-muted fw-semibold">Name:</td>
+                        <td class="fw-bold text-dark" id="cpName">—</td>
+                    </tr>
+                    <tr>
+                        <td class="text-muted fw-semibold">Mobile:</td>
+                        <td class="fw-semibold text-dark" id="cpMobile">—</td>
+                    </tr>
+                    <tr>
+                        <td class="text-muted fw-semibold">Type / Zone:</td>
+                        <td class="text-dark" id="cpTypeZone">—</td>
+                    </tr>
+                    <tr>
+                        <td class="text-muted fw-semibold">Address:</td>
+                        <td class="text-dark" id="cpAddress">—</td>
+                    </tr>
+                </table>
+            </div>
+            <div class="modal-footer bg-light py-2 d-flex justify-content-between">
+                <a href="#" id="cpLedgerLink" target="_blank" class="btn btn-outline-primary btn-sm fw-bold">
+                    <i class="fas fa-book me-1"></i> Full Ledger
+                </a>
+                <button type="button" class="btn btn-secondary btn-sm px-3" data-dismiss="modal">Close</button>
             </div>
         </div>
     </div>
@@ -1391,10 +1474,93 @@
         let cart = [];
         let manualModalCart = [];
         
-        // Init Select2 for customer
-        $('#customerSelect').select2({
+        // Init Unified Searchable Customer Select2 (Walking + Registered + Custom Type)
+        $('#unifiedCustomerSelect').select2({
             width: '100%',
-            dropdownParent: $('#registeredCustomerGroup')
+            tags: true,
+            minimumResultsForSearch: 0,
+            placeholder: 'Search or type customer name...',
+            createTag: function(params) {
+                let term = $.trim(params.term);
+                if (term === '') return null;
+                return {
+                    id: '__walkin_custom__:' + term,
+                    text: 'Walk-in: ' + term,
+                    newTag: true
+                };
+            }
+        });
+
+        // Auto-focus Select2 search box on open
+        $(document).on('select2:open', '#unifiedCustomerSelect', function() {
+            const searchField = document.querySelector('.select2-container--open .select2-search__field');
+            if (searchField) searchField.focus();
+        });
+
+        // Handle Unified Customer Selection Change
+        $('#unifiedCustomerSelect').on('change', function() {
+            let val = $(this).val() || 'walkin';
+            let $opt = $(this).find('option:selected');
+
+            if (val === 'walkin') {
+                $('#isWalkinInput').val('1');
+                $('#walkinNameInput').val('Walking Customer');
+                $('#customerSelect').val('');
+                $('#posCustomerDuesBadge').addClass('d-none');
+            } else if (String(val).startsWith('__walkin_custom__:')) {
+                let customName = String(val).replace('__walkin_custom__:', '').trim();
+                $('#isWalkinInput').val('1');
+                $('#walkinNameInput').val(customName || 'Walking Customer');
+                $('#customerSelect').val('');
+                $('#posCustomerDuesBadge').addClass('d-none');
+            } else if ($opt.data('registered') == 1 || !isNaN(parseInt(val, 10))) {
+                $('#isWalkinInput').val('0');
+                $('#walkinNameInput').val('');
+                $('#customerSelect').val(val);
+
+                // Fetch previous dues badge
+                $.get('/customers/' + val + '/json', function(data) {
+                    let prevBal = parseFloat(data.previous_balance || 0);
+                    $('#posCustomerDuesVal').text(prevBal.toLocaleString(undefined, {minimumFractionDigits: 2, maximumFractionDigits: 2}));
+                    $('#posCustomerDuesBadge').removeClass('d-none');
+                });
+            } else {
+                $('#isWalkinInput').val('1');
+                $('#walkinNameInput').val(val);
+                $('#customerSelect').val('');
+                $('#posCustomerDuesBadge').addClass('d-none');
+            }
+        });
+
+        // View Customer Profile & Previous Dues Modal
+        $('#btnViewPosCustomer').on('click', function() {
+            let isWalkin = $('#isWalkinInput').val() === '1';
+            let custId = $('#customerSelect').val();
+
+            if (isWalkin || !custId) {
+                Swal.fire({
+                    icon: 'info',
+                    title: 'Walking Customer',
+                    text: 'Walking Customer has no registered profile or previous dues. Select a registered customer from the list or click (+) to add a new one.'
+                });
+                return;
+            }
+
+            $.get('/customers/' + custId + '/json', function(c) {
+                let prevBal = parseFloat(c.previous_balance || 0);
+                let balRange = parseFloat(c.balance_range || 0);
+                $('#cpPrevBalance').text('Rs ' + prevBal.toLocaleString(undefined, {minimumFractionDigits: 2, maximumFractionDigits: 2}));
+                $('#cpBalanceRange').text('Rs ' + balRange.toLocaleString(undefined, {minimumFractionDigits: 2, maximumFractionDigits: 2}));
+                $('#cpCode').text(c.customer_id || ('CUST-' + c.id));
+                $('#cpName').text(c.customer_name || '—');
+                $('#cpMobile').text(c.mobile || '—');
+                $('#cpTypeZone').text((c.customer_type || '—') + (c.zone ? ' / ' + c.zone : ''));
+                $('#cpAddress').text(c.address || '—');
+                $('#cpLedgerLink').attr('href', "{{ route('customers.ledger') }}?customer_id=" + c.id);
+                $('#posCustomerProfileModal').modal('show');
+            }).fail(function() {
+                Swal.fire('Error', 'Could not load customer profile.', 'error');
+            });
         });
 
         // New Customer form submission
@@ -1415,8 +1581,10 @@
                         $('#newCustomerForm')[0].reset();
                         
                         let customerData = response.data || response.customer || response;
-                        let newOption = new Option(customerData.customer_name, customerData.id, true, true);
-                        $('#customerSelect').append(newOption).trigger('change');
+                        let label = customerData.customer_name + (customerData.mobile ? ' (' + customerData.mobile + ')' : '');
+                        let newOption = new Option(label, customerData.id, true, true);
+                        $(newOption).attr('data-registered', '1');
+                        $('#unifiedCustomerSelect').append(newOption).val(customerData.id).trigger('change');
                     } else {
                         Swal.fire('Error', 'Failed to create customer.', 'error');
                     }
@@ -1428,26 +1596,6 @@
                     Swal.fire('Error', msg, 'error');
                 }
             });
-        });
-
-        // Toggle Customer Type
-        $('#btnToggleWalkin').on('click', function() {
-            $(this).addClass('active');
-            $('#btnToggleRegistered').removeClass('active');
-            $('#isWalkinInput').val('1');
-            $('#walkinNameGroup').removeClass('d-none');
-            $('#registeredCustomerGroup').addClass('d-none');
-            $('#customerSelect').val('').trigger('change');
-            $('#walkinNameInput').val('Walking Customer');
-        });
-
-        $('#btnToggleRegistered').on('click', function() {
-            $(this).addClass('active');
-            $('#btnToggleWalkin').removeClass('active');
-            $('#isWalkinInput').val('0');
-            $('#registeredCustomerGroup').removeClass('d-none');
-            $('#walkinNameGroup').addClass('d-none');
-            $('#walkinNameInput').val('');
         });
 
         // Unified Instant Filtering (Search, Category, Brand, Color, Size, Price Range)
@@ -1990,7 +2138,7 @@
             if (cart.length === 0) {
                 $list.html($empty);
                 $('#cartCountBadge').text('0');
-                $('#btnPOSSubmit').prop('disabled', true);
+                $('.pos-action-btn').prop('disabled', true);
                 updateBillSummary();
                 return;
             }
@@ -2082,7 +2230,7 @@
             });
             
             $('#cartCountBadge').text(cart.length);
-            $('#btnPOSSubmit').prop('disabled', false);
+            $('.pos-action-btn').prop('disabled', false);
             updateBillSummary();
         }
 
@@ -2321,12 +2469,65 @@
             $('#backendCash').val(totalReceived.toFixed(2));
         }
 
+        let posSubmitMode = 'print'; // 'whatsapp' | 'print' | 'save'
+
+        // Order Status Toggle: Completed (post) / Hold (draft)
+        $(document).on('click', '.pos-order-status-btn', function() {
+            let statusVal = $(this).data('status');
+            $('#posActionInput').val(statusVal);
+
+            $('.pos-order-status-btn').each(function() {
+                let s = $(this).data('status');
+                let isSel = (s === statusVal);
+                if (s === 'post') {
+                    $(this).css({
+                        'background': isSel ? '#16a34a' : '#ffffff',
+                        'color': isSel ? '#ffffff' : '#16a34a',
+                        'border': '1px solid #16a34a'
+                    }).toggleClass('active', isSel);
+                } else {
+                    $(this).css({
+                        'background': isSel ? '#ca8a04' : '#ffffff',
+                        'color': isSel ? '#ffffff' : '#b45309',
+                        'border': '1px solid #f59e0b'
+                    }).toggleClass('active', isSel);
+                }
+            });
+        });
+
+        // Action Buttons (Whatsapp / Print / Save)
+        $(document).on('click', '#btnPOSWhatsapp, #btnPOSSubmit, #btnPOSSave', function() {
+            posSubmitMode = $(this).data('mode') || 'print';
+            $('#posCheckoutForm').trigger('submit');
+        });
+
+        function buildPosWhatsappMessage(response, customerName, isHold, calcSubtotal, calcDiscount, truePayable, received) {
+            let lines = [];
+            lines.push('*YOUNG FASHION - ' + (isHold ? 'HELD BILL' : 'SALE RECEIPT') + '*');
+            lines.push('Invoice: #' + (response.invoice_no || response.booking_id));
+            lines.push('Customer: ' + customerName);
+            lines.push('Status: ' + (isHold ? 'HOLD' : 'COMPLETED'));
+            lines.push('-------------------------');
+            cart.forEach(function(item, i) {
+                let itemDisc = !item.is_return ? (parseFloat(item.discount) || 0) : 0;
+                let lineTotal = Math.max(0, (item.qty * item.price) - itemDisc);
+                lines.push((i + 1) + '. ' + item.name + ' x ' + item.qty + ' = Rs ' + lineTotal.toFixed(2));
+            });
+            lines.push('-------------------------');
+            lines.push('Subtotal: Rs ' + calcSubtotal.toFixed(2));
+            if (calcDiscount > 0) lines.push('Discount: Rs ' + calcDiscount.toFixed(2));
+            lines.push('*Total Payable: Rs ' + truePayable.toFixed(2) + '*');
+            lines.push('Received: Rs ' + received.toFixed(2));
+            lines.push('Thank you for shopping with us!');
+            return lines.join('\n');
+        }
+
         // Form Submit
         $('#posCheckoutForm').on('submit', function(e) {
             e.preventDefault();
             
-            // Validate Cash Received (Avoid checkout without payment unless registered)
             let isWalkin = $('#isWalkinInput').val() === '1';
+            let isHold = $('#posActionInput').val() === 'draft';
             
             let calcSubtotal = 0;
             let calcTotalReturn = 0;
@@ -2342,19 +2543,26 @@
             
             let received = parseFloat($('#backendCash').val()) || 0;
             
-            if (isWalkin && received < truePayable) {
-                Swal.fire('Incomplete Payment', 'Walk-in customer must pay the full bill amount.', 'warning');
+            // Only require full payment for Walk-in when Order Status is Completed (not Hold)
+            if (!isHold && isWalkin && received < truePayable) {
+                Swal.fire('Incomplete Payment', 'Walk-in customer must pay the full bill amount (or switch Order Status to Hold).', 'warning');
                 return;
             }
 
-            if (!isWalkin && $('#customerSelect').val() === null) {
+            if (!isWalkin && !$('#customerSelect').val()) {
                 Swal.fire('Customer Required', 'Please select a registered customer.', 'warning');
                 return;
             }
 
-            let $btn = $('#btnPOSSubmit');
-            let origHtml = $btn.html();
-            $btn.prop('disabled', true).html('<span class="spinner-border spinner-border-sm me-1"></span>Processing...');
+            let customerName = isWalkin
+                ? ($('#walkinNameInput').val() || 'Walking Customer')
+                : ($('#unifiedCustomerSelect option:selected').text() || 'Customer');
+
+            let $btns = $('.pos-action-btn');
+            let $activeBtn = posSubmitMode === 'whatsapp' ? $('#btnPOSWhatsapp') : (posSubmitMode === 'save' ? $('#btnPOSSave') : $('#btnPOSSubmit'));
+            let origHtml = $activeBtn.html();
+            $btns.prop('disabled', true);
+            $activeBtn.html('<span class="spinner-border spinner-border-sm me-1"></span>Processing...');
 
             $.ajax({
                 url: '{{ route("sales.store") }}',
@@ -2362,18 +2570,53 @@
                 data: $(this).serialize(),
                 success: function(response) {
                     if (response.ok) {
-                        let receiptUrl = response.receipt_url || response.invoice_url || "{{ route('pos.index') }}";
-                        if (receiptUrl.indexOf('from=pos') === -1) {
-                            receiptUrl += (receiptUrl.indexOf('?') > -1 ? '&' : '?') + 'from=pos';
+                        if (posSubmitMode === 'print') {
+                            let receiptUrl = response.receipt_url || response.invoice_url || "{{ route('pos.index') }}";
+                            if (receiptUrl.indexOf('from=pos') === -1) {
+                                receiptUrl += (receiptUrl.indexOf('?') > -1 ? '&' : '?') + 'from=pos';
+                            }
+                            window.location.href = receiptUrl;
+                        } else if (posSubmitMode === 'whatsapp') {
+                            let waText = buildPosWhatsappMessage(response, customerName, isHold, calcSubtotal, calcDiscount, truePayable, received);
+                            let rawMobile = (response.customer_mobile || '').replace(/[^0-9]/g, '');
+                            if (rawMobile.startsWith('03')) {
+                                rawMobile = '92' + rawMobile.substring(1);
+                            }
+                            let waUrl = rawMobile
+                                ? 'https://wa.me/' + rawMobile + '?text=' + encodeURIComponent(waText)
+                                : 'https://wa.me/?text=' + encodeURIComponent(waText);
+                            window.open(waUrl, '_blank');
+
+                            Swal.fire({
+                                icon: 'success',
+                                title: isHold ? 'Bill Placed on Hold!' : 'Sale Completed!',
+                                text: 'Invoice #' + (response.invoice_no || response.booking_id) + ' saved & WhatsApp opened.',
+                                timer: 1800,
+                                showConfirmButton: false
+                            }).then(() => {
+                                window.location.href = "{{ route('pos.index') }}";
+                            });
+                        } else {
+                            // Save only (no print redirect)
+                            Swal.fire({
+                                icon: 'success',
+                                title: isHold ? 'Bill Placed on Hold!' : 'Sale Saved!',
+                                text: (response.msg || 'Saved successfully') + ' (Invoice #' + (response.invoice_no || response.booking_id) + ')',
+                                timer: 1800,
+                                showConfirmButton: false
+                            }).then(() => {
+                                window.location.href = "{{ route('pos.index') }}";
+                            });
                         }
-                        window.location.href = receiptUrl;
                     } else {
-                        $btn.prop('disabled', false).html(origHtml);
+                        $btns.prop('disabled', false);
+                        $activeBtn.html(origHtml);
                         Swal.fire('Error', response.message || 'Failed to complete transaction.', 'error');
                     }
                 },
                 error: function(err) {
-                    $btn.prop('disabled', false).html(origHtml);
+                    $btns.prop('disabled', false);
+                    $activeBtn.html(origHtml);
                     let msg = 'Failed to submit transaction.';
                     if (err.responseJSON && err.responseJSON.message) {
                         msg = err.responseJSON.message;
@@ -2704,7 +2947,7 @@
                 cart = [];
                 
                 if (editSaleData.customer_id) {
-                    $('#customerSelect').val(editSaleData.customer_id).trigger('change');
+                    $('#unifiedCustomerSelect').val(editSaleData.customer_id).trigger('change');
                 }
 
                 if ($('#pos_edit_id').length === 0) {

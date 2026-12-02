@@ -1395,10 +1395,12 @@ class SaleController extends Controller
     {
         $isWalkin = $request->input('is_walkin') == '1';
 
+        $hasReturns = is_array($request->return_qty) && count(array_filter($request->return_qty, fn($q) => (float) $q > 0)) > 0;
+
         $rules = [
-            'product_id' => 'required|array|min:1',
+            'product_id' => $hasReturns ? 'nullable|array' : 'required|array|min:1',
             'product_id.*' => 'nullable|exists:products,id',
-            'qty' => 'required|array|min:1',
+            'qty' => $hasReturns ? 'nullable|array' : 'required|array|min:1',
             'warehouse_id' => 'nullable|array',
         ];
 
@@ -1416,7 +1418,7 @@ class SaleController extends Controller
         //     throw \Illuminate\Validation\ValidationException::withMessages(['product_id' => 'Duplicate products are not allowed in a single sale. Please merge quantities.']);
         // }
 
-        $status = $request->action === 'post' ? 'posted' : 'booked';
+        $status = $request->action === 'post' ? 'posted' : ($request->action === 'draft' ? 'draft' : 'booked');
 
         // Concurrency Safe Transaction
         try {
@@ -1502,8 +1504,8 @@ class SaleController extends Controller
                 SaleItem::where('sale_id', $sale->id)->delete();
             }
 
-            $productIds = $request->product_id;
-            $quantities = $request->qty; // Assumed pieces based on previous context, or Box?
+            $productIds = $request->product_id ?? [];
+            $quantities = $request->qty ?? []; // Assumed pieces based on previous context, or Box?
             // User: "qty > 0". Previous code used qty as boxes and total_pieces as real qty.
             // Let's stick to: Frontend sends 'qty' (Boxes) and we calculate total_pieces?
             // Or Frontend sends 'total_pieces'?
@@ -1723,9 +1725,10 @@ class SaleController extends Controller
                             $rIsManual = isset($request->return_is_manual[$idx]) && $request->return_is_manual[$idx] == '1';
                             $rSaleItemId = $request->return_sale_item_id[$idx] ?? null;
 
-                            if ($rIsManual) {
+                            if ($rIsManual || !empty($rSaleItemId)) {
                                 $origSaleItem = $origSale->items->where('id', $rSaleItemId)->first();
-                            } else {
+                            }
+                            if (empty($origSaleItem) && !$rIsManual) {
                                 $origSaleItem = $origSale->items->where('product_id', $rPid)->first();
                             }
 
@@ -2077,7 +2080,10 @@ class SaleController extends Controller
                 return response()->json([
                     'ok' => true,
                     'booking_id' => $sale->id,
-                    'msg' => 'Sale '.ucfirst($status).' Successfully',
+                    'invoice_no' => $sale->invoice_no,
+                    'sale_status' => $sale->sale_status,
+                    'customer_mobile' => optional($sale->customer_relation)->mobile ?? '',
+                    'msg' => $status === 'draft' ? 'Order Placed on Hold Successfully' : 'Sale '.ucfirst($status).' Successfully',
                     'invoice_url' => $receiptUrl,
                     'receipt_url' => $receiptUrl,
                 ]);
