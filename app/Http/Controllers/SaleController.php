@@ -1699,11 +1699,18 @@ class SaleController extends Controller
                         $nextInvoice = 'SR-' . str_pad($lastReturnId, 4, '0', STR_PAD_LEFT);
                     } while (\App\Models\SaleReturn::where('return_invoice', $nextInvoice)->exists());
 
+                    $fallbackWarehouseId = \App\Models\Warehouse::orderBy('id')->value('id');
+                    $origItemWarehouseId = $origSale->items->whereNotNull('warehouse_id')->pluck('warehouse_id')->first();
+                    $userWarehouseId = auth()->user()->warehouse_id ?? null;
+                    $returnWarehouseId = collect([$origItemWarehouseId, $userWarehouseId, $fallbackWarehouseId])
+                        ->filter()
+                        ->first(fn ($wid) => \App\Models\Warehouse::where('id', $wid)->exists()) ?? $fallbackWarehouseId;
+
                     $returnHeader = \App\Models\SaleReturn::create([
                         'sale_id' => $origSaleId,
                         'return_invoice' => $nextInvoice,
                         'customer_id' => $sale->customer_id ?: null,
-                        'warehouse_id' => 1,
+                        'warehouse_id' => $returnWarehouseId,
                         'return_date' => now()->format('Y-m-d'),
                         'remarks' => 'POS Exchange Return (Sales Invoice #' . $sale->invoice_no . ')',
                         'status' => 'posted',
@@ -1751,6 +1758,10 @@ class SaleController extends Controller
                             $saleReturnTotalAmount += $lineTotal;
                             $totalReturnAmountForNet += $lineTotal;
 
+                            $itemWarehouseId = ($origSaleItem->warehouse_id && \App\Models\Warehouse::where('id', $origSaleItem->warehouse_id)->exists())
+                                ? $origSaleItem->warehouse_id
+                                : $returnWarehouseId;
+
                             \App\Models\SaleReturnItem::create([
                                 'sale_return_id' => $returnHeader->id,
                                 'product_id' => $rIsManual ? null : $rPid,
@@ -1759,7 +1770,7 @@ class SaleController extends Controller
                                 'vendor_id' => $rIsManual ? $origSaleItem->vendor_id : null,
                                 'purchase_price' => $rIsManual ? $origSaleItem->purchase_price : null,
                                 'color' => $rColor,
-                                'warehouse_id' => 1,
+                                'warehouse_id' => $itemWarehouseId,
                                 'qty' => $rQty,
                                 'boxes' => $rQty / $ppb,
                                 'loose_pieces' => $rQty % $ppb,
@@ -1796,7 +1807,7 @@ class SaleController extends Controller
                                     } catch (\Exception $e) {}
                                 }
                                 // Restore stock
-                                $stock = \App\Models\WarehouseStock::where('warehouse_id', 1)
+                                $stock = \App\Models\WarehouseStock::where('warehouse_id', $itemWarehouseId)
                                     ->where('product_id', $rPid)
                                     ->lockForUpdate()
                                     ->first();
@@ -1808,7 +1819,7 @@ class SaleController extends Controller
                                     $stock->save();
                                 } else {
                                     \App\Models\WarehouseStock::create([
-                                        'warehouse_id' => 1,
+                                        'warehouse_id' => $itemWarehouseId,
                                         'product_id' => $rPid,
                                         'total_pieces' => $stockQty,
                                         'quantity' => $stockQty / $ppb,
