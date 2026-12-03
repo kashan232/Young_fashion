@@ -1834,14 +1834,24 @@ class SaleController extends Controller
                         }
                     }
 
+                    $returnHeader->bill_amount = $saleReturnTotalAmount;
+                    $returnHeader->net_amount = $saleReturnTotalAmount;
+                    if ($total_items == 0) {
+                        $returnHeader->paid = $saleReturnTotalAmount;
+                        $returnHeader->remarks = 'POS Return (Original Invoice #' . $origSale->invoice_no . ')';
+                    }
+                    $returnHeader->save();
+
                     if (!empty($movements)) {
                         DB::table('stock_movements')->insert($movements);
                     }
 
                     // Recalculate true change based on net payable
-                    $sale->change = $sale->cash - max(0, $sale->total_net - $totalReturnAmountForNet);
-                    $sale->reference = "Exchange for " . $origSale->invoice_no;
-                    $sale->save();
+                    if ($total_items > 0) {
+                        $sale->change = $sale->cash - max(0, $sale->total_net - $totalReturnAmountForNet);
+                        $sale->reference = "Exchange for " . $origSale->invoice_no;
+                        $sale->save();
+                    }
 
                     // Update Original Sale Header Totals
                     $allSaleItems = \App\Models\SaleItem::where('sale_id', $origSale->id)->get();
@@ -1894,6 +1904,83 @@ class SaleController extends Controller
                         }
                     }
                 }
+            }
+
+            // Pure POS Return (no replacement / new sale items): do NOT keep an empty Sale invoice
+            if ($total_items == 0 && $totalReturnAmountForNet > 0) {
+                $latestReturn = \App\Models\SaleReturn::where('return_invoice', '!=', '')
+                    ->latest('id')
+                    ->first();
+
+                if ($status === 'posted' && $latestReturn) {
+                    try {
+                        $journalService = app(\App\Services\JournalEntryService::class);
+                        $balanceService = app(\App\Services\BalanceService::class);
+                        $arAccountId = $balanceService->getAccountsReceivableId();
+                        $salesAccountId = $balanceService->getSalesRevenueId();
+                        $cashAccountId = $balanceService->getCashAccountId();
+                        $date = now()->format('Y-m-d');
+                        $custForVoucher = $sale->customer_relation ?? \App\Models\Customer::find($sale->customer_id);
+
+                        $journalService->recordEntry(
+                            clone $latestReturn,
+                            $salesAccountId,
+                            $totalReturnAmountForNet,
+                            0,
+                            "POS Sale Return #{$latestReturn->return_invoice}",
+                            $date
+                        );
+                        if ($custForVoucher) {
+                            $journalService->recordEntry(
+                                clone $latestReturn,
+                                $arAccountId,
+                                0,
+                                $totalReturnAmountForNet,
+                                "POS Sale Return #{$latestReturn->return_invoice}",
+                                $date,
+                                $custForVoucher
+                            );
+                            $journalService->recordEntry(
+                                clone $latestReturn,
+                                $arAccountId,
+                                $totalReturnAmountForNet,
+                                0,
+                                "Refund Paid for POS Sale Return #{$latestReturn->return_invoice}",
+                                $date,
+                                $custForVoucher
+                            );
+                        }
+                        $journalService->recordEntry(
+                            clone $latestReturn,
+                            $cashAccountId,
+                            0,
+                            $totalReturnAmountForNet,
+                            "Refund Paid for POS Sale Return #{$latestReturn->return_invoice}",
+                            $date
+                        );
+                    } catch (\Exception $e) {
+                        \Log::error('Pure Return Ledger Posting Error: ' . $e->getMessage());
+                    }
+                }
+
+                $sale->delete();
+
+                $returnUrl = $latestReturn ? route('sale.return.view', $latestReturn->id) : route('sale.return.index');
+                if ($request->ajax() || $request->wantsJson()) {
+                    return response()->json([
+                        'ok' => true,
+                        'is_return_only' => true,
+                        'return_id' => $latestReturn ? $latestReturn->id : null,
+                        'invoice_no' => $latestReturn ? $latestReturn->return_invoice : 'RETURN',
+                        'sale_status' => 'returned',
+                        'customer_mobile' => '',
+                        'msg' => 'Sale Return ' . ($latestReturn ? '#' . $latestReturn->return_invoice : '') . ' Processed Successfully',
+                        'invoice_url' => $returnUrl,
+                        'receipt_url' => $returnUrl,
+                    ]);
+                }
+
+                return redirect()->route('sale.return.index')->with('success', 'Sale Return processed successfully.');
             }
 
             // 4. Handle Status Logic

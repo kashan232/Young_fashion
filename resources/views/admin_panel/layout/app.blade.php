@@ -1437,14 +1437,96 @@
     <script src="/assets/js/flatpickr.js"></script>
     <!-- <script src="https://cdn.jsdelivr.net/npm/flatpickr"></script> -->
     <script>
-        document.addEventListener('DOMContentLoaded', function() {
-            flatpickr('.datepicker-custom', {
-                dateFormat: "Y-m-d", // The value submitted to the server
-                altInput: true,      // Show a secondary visually formatted input
-                altFormat: "d/m/Y",  // Day/Month/Year
-                allowInput: true     // Allow typing
+        (function() {
+            function parseFlexibleDate(datestr) {
+                if (!datestr) return null;
+                var s = String(datestr).trim();
+                // YYYY-MM-DD
+                var iso = s.match(/^(\d{4})-(\d{1,2})-(\d{1,2})$/);
+                if (iso) {
+                    return new Date(parseInt(iso[1], 10), parseInt(iso[2], 10) - 1, parseInt(iso[3], 10));
+                }
+                // DD/MM/YYYY or DD-MM-YYYY
+                var dmy = s.match(/^(\d{1,2})[\/\-](\d{1,2})[\/\-](\d{4})$/);
+                if (dmy) {
+                    var d = parseInt(dmy[1], 10), m = parseInt(dmy[2], 10), y = parseInt(dmy[3], 10);
+                    if (m >= 1 && m <= 12 && d >= 1 && d <= 31) {
+                        return new Date(y, m - 1, d);
+                    }
+                }
+                return flatpickr.parseDate(s, "Y-m-d");
+            }
+
+            window.initGlobalDatePickers = function(container) {
+                if (typeof flatpickr !== 'function') return;
+                var root = container || document;
+                var inputs = root.querySelectorAll('input[type="date"], .datepicker-custom');
+                inputs.forEach(function(el) {
+                    if (el._flatpickr || el.hasAttribute('data-no-flatpickr') || el.classList.contains('flatpickr-alt-input')) {
+                        return;
+                    }
+                    var initialVal = el.value || '';
+                    if (el.type === 'date') {
+                        el.setAttribute('data-was-date', '1');
+                        el.type = 'text';
+                    }
+                    if (!el.getAttribute('placeholder')) {
+                        el.setAttribute('placeholder', 'dd/mm/yyyy');
+                    }
+                    flatpickr(el, {
+                        dateFormat: "Y-m-d",
+                        altInput: true,
+                        altFormat: "d/m/Y",
+                        altInputClass: (el.className ? el.className + ' ' : '') + 'flatpickr-alt-input',
+                        allowInput: true,
+                        clickOpens: true,
+                        defaultDate: initialVal || null,
+                        parseDate: parseFlexibleDate
+                    });
+                });
+            };
+
+            document.addEventListener('DOMContentLoaded', function() {
+                window.initGlobalDatePickers(document);
+
+                // Sync form.reset() with Flatpickr instances
+                document.addEventListener('reset', function(e) {
+                    if (!e.target || !e.target.querySelectorAll) return;
+                    setTimeout(function() {
+                        e.target.querySelectorAll('input').forEach(function(el) {
+                            if (el._flatpickr) {
+                                el._flatpickr.clear();
+                            }
+                        });
+                    }, 0);
+                });
+
+                // Sync jQuery .val(newValue) setter with Flatpickr altInput
+                if (window.jQuery && jQuery.fn && jQuery.fn.val) {
+                    var origVal = jQuery.fn.val;
+                    jQuery.fn.val = function(value) {
+                        var res = origVal.apply(this, arguments);
+                        if (arguments.length > 0) {
+                            this.each(function() {
+                                if (this._flatpickr && !this._fpSyncing) {
+                                    this._fpSyncing = true;
+                                    try {
+                                        if (value === '' || value === null || value === undefined) {
+                                            this._flatpickr.clear(false);
+                                        } else {
+                                            this._flatpickr.setDate(value, false);
+                                        }
+                                    } finally {
+                                        this._fpSyncing = false;
+                                    }
+                                }
+                            });
+                        }
+                        return res;
+                    };
+                }
             });
-        });
+        })();
     </script>
     @stack('scripts')
     @yield('scripts')

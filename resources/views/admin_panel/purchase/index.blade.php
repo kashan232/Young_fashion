@@ -190,7 +190,9 @@
         /* Table Responsive border fix */
         .table-responsive {
             border-radius: 8px !important;
-            overflow: visible !important;
+            overflow-x: auto !important;
+            overflow-y: visible !important;
+            -webkit-overflow-scrolling: touch;
         }
 
         /* Custom styled controls for inline Bulk Discount Card */
@@ -441,6 +443,10 @@
                             </table>
                         </div>
 
+                        <div id="purchaseMobileCards" class="d-block d-md-none">
+                            @include('admin_panel.purchase.partials.purchase_mobile_cards')
+                        </div>
+
                         <!-- Bulk Discount Card (Placed below the table with the correct premium card theme) -->
                         <div id="bulk-discount-bar" class="d-none card mt-4 shadow-sm" style="border: 2px solid #cbd5e1 !important; border-radius: 12px; background-color: #ffffff;">
                             <div class="card-body p-4">
@@ -688,8 +694,11 @@
                             $('.datanew').DataTable().destroy();
                         }
                         
-                        // 2. Safely replace the table body HTML
+                        // 2. Safely replace the table body HTML and mobile cards
                         $('#purchaseTableBody').html(response.html);
+                        if (response.mobile_html !== undefined) {
+                            $('#purchaseMobileCards').html(response.mobile_html);
+                        }
 
                         // 2b. Update stat cards
                         if (response.total_invoices !== undefined) {
@@ -706,17 +715,7 @@
                         }
                         
                         // 3. Re-initialize the DataTable on the new HTML
-                        $('.datanew').DataTable({
-                            "pageLength": 10,
-                            "order": [],
-                            "language": {
-                                "search": "",
-                                "searchPlaceholder": "Search purchases..."
-                            },
-                            "dom": "<'row mb-3'<'col-sm-12 col-md-6'l><'col-sm-12 col-md-6'f>>" +
-                                "<'row'<'col-sm-12'tr>>" +
-                                "<'row mt-3'<'col-sm-12 col-md-5'i><'col-sm-12 col-md-7'p>>",
-                        });
+                        initDataTable();
                     },
                     error: function(err) {
                         $btn.prop('disabled', false).html(origHtml);

@@ -139,6 +139,7 @@ class PurchaseController extends Controller
         if ($request->ajax()) {
             return response()->json([
                 'html' => view('admin_panel.purchase.partials.purchase_table_body', compact('Purchase'))->render(),
+                'mobile_html' => view('admin_panel.purchase.partials.purchase_mobile_cards', compact('Purchase'))->render(),
                 'total_invoices' => number_format($totalInvoices),
                 'total_purchase' => number_format($totalPurchase, 2),
                 'total_pendings' => number_format($totalPendings),
@@ -2079,17 +2080,21 @@ class PurchaseController extends Controller
 
     public function destroy($id)
     {
-        DB::transaction(function () use ($id) {
-            $purchase = Purchase::with('items')->findOrFail($id);
-            $oldNetAmount = $purchase->net_amount;
+        $purchase = Purchase::with(['items', 'returns'])->findOrFail($id);
 
+        if ($purchase->returns->isNotEmpty()) {
+            return redirect()->back()->with('error', 'Cannot delete purchase that has purchase returns.');
+        }
+
+        DB::transaction(function () use ($purchase) {
             $branchId = (int) ($purchase->branch_id ?? 1);
-            $warehouseId = (int) ($purchase->warehouse_id);
+            $warehouseId = (int) ($purchase->warehouse_id ?? 0);
 
-            // linked to gatepass? then NO stock changes
+            // linked to gatepass or draft/pending? then NO stock changes
             $isLinkedToGatepass = \App\Models\InwardGatepass::where('purchase_id', $purchase->id)->exists();
+            $isDraft = in_array($purchase->status_purchase, ['draft', 'pending']);
 
-            if (! $isLinkedToGatepass) {
+            if (! $isLinkedToGatepass && ! $isDraft) {
                 $movs = [];
                 $now = now();
 
@@ -2108,8 +2113,10 @@ class PurchaseController extends Controller
                         'updated_at' => $now,
                     ];
 
-                    // stocks rollback
-                    $this->upsertStocks($pid, -$qty, $branchId, $warehouseId);
+                    // stocks rollback (only when assigned to a warehouse)
+                    if ($warehouseId > 0) {
+                        $this->upsertStocks($pid, -$qty, $branchId, $warehouseId);
+                    }
                 }
 
                 if (! empty($movs)) {
@@ -2117,6 +2124,7 @@ class PurchaseController extends Controller
                 }
             }
 
+            DB::table('vendor_bilties')->where('purchase_id', $purchase->id)->delete();
             $purchase->items()->delete();
             $purchase->delete();
         });
