@@ -490,7 +490,13 @@ class SaleController extends Controller
 
     public function store(Request $request)
     {
-        return $this->processSale($request, new Sale);
+        $sale = null;
+        if ($request->filled('edit_id')) {
+            $sale = Sale::find($request->edit_id);
+        } elseif ($request->filled('booking_id')) {
+            $sale = Sale::where('id', $request->booking_id)->where('sale_status', 'draft')->first();
+        }
+        return $this->processSale($request, $sale ?? new Sale);
     }
 
     public function edit(Sale $sale)
@@ -2182,6 +2188,7 @@ class SaleController extends Controller
                     'sale_status' => $sale->sale_status,
                     'customer_mobile' => optional($sale->customer_relation)->mobile ?? '',
                     'msg' => $status === 'draft' ? 'Order Placed on Hold Successfully' : 'Sale '.ucfirst($status).' Successfully',
+                    'held_count' => Sale::where('sale_status', 'draft')->count(),
                     'invoice_url' => $receiptUrl,
                     'receipt_url' => $receiptUrl,
                 ]);

@@ -32,6 +32,9 @@ class PurchaseController extends Controller
 
         // Get Product Master Data for Box Calculation
         $product = Product::find($productId);
+        if (!$product) {
+            return;
+        }
         $ppb = $product->pieces_per_box > 0 ? $product->pieces_per_box : 1;
 
         if ($stock) {
@@ -2086,48 +2089,69 @@ class PurchaseController extends Controller
             return redirect()->back()->with('error', 'Cannot delete purchase that has purchase returns.');
         }
 
-        DB::transaction(function () use ($purchase) {
-            $branchId = (int) ($purchase->branch_id ?? 1);
-            $warehouseId = (int) ($purchase->warehouse_id ?? 0);
+        try {
+            DB::transaction(function () use ($purchase) {
+                $branchId = (int) ($purchase->branch_id ?? 1);
+                $warehouseId = (int) ($purchase->warehouse_id ?? 0);
+                $warehouseExists = $warehouseId > 0 && Warehouse::where('id', $warehouseId)->exists();
 
-            // linked to gatepass or draft/pending? then NO stock changes
-            $isLinkedToGatepass = \App\Models\InwardGatepass::where('purchase_id', $purchase->id)->exists();
-            $isDraft = in_array($purchase->status_purchase, ['draft', 'pending']);
+                // linked to gatepass or draft/pending? then NO stock changes
+                $isLinkedToGatepass = \App\Models\InwardGatepass::where('purchase_id', $purchase->id)->exists();
+                $isDraft = in_array($purchase->status_purchase, ['draft', 'pending']);
 
-            if (! $isLinkedToGatepass && ! $isDraft) {
-                $movs = [];
-                $now = now();
+                if (! $isLinkedToGatepass && ! $isDraft) {
+                    $movs = [];
+                    $now = now();
 
-                foreach ($purchase->items as $it) {
-                    $pid = (int) $it->product_id;
-                    $qty = (float) $it->qty;
+                    foreach ($purchase->items as $it) {
+                        $pid = (int) $it->product_id;
+                        $qty = (float) $it->qty;
+                        if ($pid <= 0 || ! Product::where('id', $pid)->exists()) {
+                            continue;
+                        }
 
-                    $movs[] = [
-                        'product_id' => $pid,
-                        'type' => 'out',
-                        'qty' => $qty,
-                        'ref_type' => 'PURCHASE_DELETE',
-                        'ref_id' => $purchase->id,
-                        'note' => 'Delete purchase (reverse)',
-                        'created_at' => $now,
-                        'updated_at' => $now,
-                    ];
+                        $movs[] = [
+                            'product_id' => $pid,
+                            'type' => 'out',
+                            'qty' => $qty,
+                            'ref_type' => 'PURCHASE_DELETE',
+                            'ref_id' => $purchase->id,
+                            'note' => 'Delete purchase (reverse)',
+                            'created_at' => $now,
+                            'updated_at' => $now,
+                        ];
 
-                    // stocks rollback (only when assigned to a warehouse)
-                    if ($warehouseId > 0) {
-                        $this->upsertStocks($pid, -$qty, $branchId, $warehouseId);
+                        // stocks rollback (only when assigned to an existing warehouse)
+                        if ($warehouseExists) {
+                            $this->upsertStocks($pid, -$qty, $branchId, $warehouseId);
+                        }
+                    }
+
+                    if (! empty($movs)) {
+                        DB::table('stock_movements')->insert($movs);
                     }
                 }
 
-                if (! empty($movs)) {
-                    DB::table('stock_movements')->insert($movs);
+                if ($isLinkedToGatepass) {
+                    \App\Models\InwardGatepass::where('purchase_id', $purchase->id)->update(['purchase_id' => null]);
                 }
-            }
 
-            DB::table('vendor_bilties')->where('purchase_id', $purchase->id)->delete();
-            $purchase->items()->delete();
-            $purchase->delete();
-        });
+                if (\Illuminate\Support\Facades\Schema::hasTable('purchase_account_allocations')) {
+                    DB::table('purchase_account_allocations')->where('purchase_id', $purchase->id)->delete();
+                }
+
+                \App\Models\JournalEntry::where('source_type', Purchase::class)
+                    ->where('source_id', $purchase->id)
+                    ->delete();
+
+                DB::table('vendor_bilties')->where('purchase_id', $purchase->id)->delete();
+                $purchase->items()->delete();
+                $purchase->delete();
+            });
+        } catch (\Throwable $e) {
+            \Log::error('Purchase Delete Error #' . $id . ': ' . $e->getMessage());
+            return redirect()->back()->with('error', 'Failed to delete purchase: ' . $e->getMessage());
+        }
 
         return redirect()->back()->with('success', 'Purchase deleted successfully.');
     }

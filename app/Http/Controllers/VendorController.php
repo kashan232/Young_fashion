@@ -108,8 +108,61 @@ class VendorController extends Controller
         $data['status'] = $request->has('status') ? (int) $request->status : 1;
 
         if ($request->id) {
-            // Update existing vendor (prevent balance update)
-            Vendor::findOrFail($request->id)->update($data);
+            $vendor = Vendor::findOrFail($request->id);
+            $oldOpening = (float) ($vendor->opening_balance ?? 0);
+            $newOpening = $request->filled('opening_balance') ? (float) $request->opening_balance : $oldOpening;
+            $data['opening_balance'] = $newOpening;
+            $vendor->update($data);
+
+            if (abs($newOpening - $oldOpening) > 0.0001) {
+                $diff = $newOpening - $oldOpening;
+                $ledger = VendorLedger::where('vendor_id', $vendor->id)->first();
+                if ($ledger) {
+                    $ledger->opening_balance = $newOpening;
+                    $ledger->closing_balance = (float) $ledger->closing_balance + $diff;
+                    $ledger->save();
+                } else {
+                    VendorLedger::create([
+                        'vendor_id' => $vendor->id,
+                        'admin_or_user_id' => Auth::id(),
+                        'opening_balance' => $newOpening,
+                        'closing_balance' => $newOpening,
+                        'previous_balance' => 0,
+                    ]);
+                }
+
+                try {
+                    $openingEntry = \App\Models\JournalEntry::where('source_type', Vendor::class)
+                        ->where('source_id', $vendor->id)
+                        ->where('description', 'Opening Balance')
+                        ->first();
+                    if ($openingEntry) {
+                        if ($newOpening > 0) {
+                            $openingEntry->debit = 0;
+                            $openingEntry->credit = $newOpening;
+                            $openingEntry->save();
+                        } else {
+                            $openingEntry->delete();
+                        }
+                    } elseif ($newOpening > 0) {
+                        $balanceService = app(\App\Services\BalanceService::class);
+                        $journalService = app(\App\Services\JournalEntryService::class);
+                        $apId = $balanceService->getAccountsPayableId();
+
+                        $journalService->recordEntry(
+                            $vendor,
+                            $apId,
+                            0,
+                            $newOpening,
+                            "Opening Balance",
+                            now()->format('Y-m-d'),
+                            $vendor
+                        );
+                    }
+                } catch (\Exception $e) {
+                    \Log::error("Vendor Opening Balance Update Journal Error: " . $e->getMessage());
+                }
+            }
         } else {
             $data['opening_balance'] = $request->opening_balance ?? 0;
             // Create a new vendor and ledger entry

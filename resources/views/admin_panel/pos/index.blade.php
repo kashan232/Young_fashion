@@ -665,13 +665,24 @@
                 </h4>
                 <small class="text-muted fw-medium">Process new sales, returns, and product exchanges in one place</small>
             </div>
-            <div class="d-flex gap-2">
-                <button type="button" class="btn d-flex align-items-center gap-2 px-4 py-2 fw-bold text-white shadow-sm transition-all" id="btnManualProductModal" data-toggle="modal" data-target="#manualProductModal" style="border-radius: 10px; background: linear-gradient(135deg, #10b981, #059669); border: none;">
-                    <i class="fas fa-plus"></i> Manual Product
+            <div class="d-flex align-items-center flex-wrap" style="gap: 12px; padding: 4px 6px;">
+                <span class="text-uppercase fw-bold text-muted" style="font-size: 11px; letter-spacing: 0.6px; margin-right: 4px;">Quick Actions:</span>
+                <button type="button" class="btn d-inline-flex align-items-center justify-content-center text-white shadow-sm" id="btnManualProductModal" data-toggle="modal" data-target="#manualProductModal" title="Manual Product" aria-label="Manual Product" style="width: 44px; height: 44px; padding: 0; border-radius: 10px; background: linear-gradient(135deg, #10b981, #059669); border: none;">
+                    <i class="fas fa-plus"></i>
                 </button>
-                <button type="button" class="btn d-flex align-items-center gap-2 px-4 py-2 fw-bold text-white shadow-sm transition-all" id="btnPOSExchangeHeader" style="border-radius: 10px; background: linear-gradient(135deg, #ef4444, #dc2626); border: none;">
-                    <i class="fas fa-exchange-alt"></i> Exchange / Return Item
+                <button type="button" class="btn d-inline-flex align-items-center justify-content-center text-white shadow-sm" id="btnPOSExchangeHeader" title="Exchange / Return Item" aria-label="Exchange / Return Item" style="width: 44px; height: 44px; padding: 0; border-radius: 10px; background: linear-gradient(135deg, #ef4444, #dc2626); border: none;">
+                    <i class="fas fa-exchange-alt"></i>
                 </button>
+                <button type="button" class="btn d-inline-flex align-items-center justify-content-center text-white shadow-sm position-relative" id="btnHeldBillsModal" title="Held Bills" aria-label="Held Bills" style="width: 44px; height: 44px; padding: 0; border-radius: 10px; background: linear-gradient(135deg, #f59e0b, #d97706); border: none;">
+                    <i class="fas fa-pause-circle"></i>
+                    <span id="heldBillsCountBadge" class="position-absolute badge rounded-pill bg-danger {{ ($heldBillsCount ?? 0) > 0 ? '' : 'd-none' }}" style="top: -6px; right: -6px; font-size: 10px; min-width: 18px; height: 18px; line-height: 12px; padding: 3px 5px; border: 2px solid #fff;">{{ $heldBillsCount ?? 0 }}</span>
+                </button>
+                <button type="button" class="btn d-inline-flex align-items-center justify-content-center text-white shadow-sm" id="btnClearPosCart" title="Clear Cart" aria-label="Clear Cart" style="width: 44px; height: 44px; padding: 0; border-radius: 10px; background: linear-gradient(135deg, #64748b, #475569); border: none;">
+                    <i class="fas fa-trash-alt"></i>
+                </button>
+                <a href="{{ route('sale.index') }}" target="_blank" class="btn d-inline-flex align-items-center justify-content-center text-white shadow-sm" title="Sales History" aria-label="Sales History" style="width: 44px; height: 44px; padding: 0; border-radius: 10px; background: linear-gradient(135deg, #4f46e5, #4338ca); border: none;">
+                    <i class="fas fa-receipt"></i>
+                </a>
             </div>
         </div>
 
@@ -1251,6 +1262,44 @@
                         <i class="fas fa-barcode me-1"></i> Done & Scan Replacement Item
                     </button>
                 </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- HELD BILLS MODAL -->
+<div class="modal fade" id="heldBillsModal" tabindex="-1" aria-labelledby="heldBillsModalLabel" aria-hidden="true">
+    <div class="modal-dialog modal-lg modal-dialog-centered modal-dialog-scrollable">
+        <div class="modal-content border-0 shadow-lg" style="border-radius: 14px; overflow: hidden;">
+            <div class="modal-header text-white py-2 px-3" style="background: linear-gradient(135deg, #f59e0b, #d97706);">
+                <h5 class="modal-title fs-6 fw-bold mb-0" id="heldBillsModalLabel">
+                    <i class="fas fa-pause-circle me-2"></i>Held Bills
+                </h5>
+                <button type="button" class="close text-white" data-dismiss="modal" aria-label="Close" style="border: none; background: transparent; font-size: 22px;">
+                    <span aria-hidden="true">&times;</span>
+                </button>
+            </div>
+            <div class="modal-body p-3">
+                <div class="table-responsive">
+                    <table class="table table-hover align-middle mb-0">
+                        <thead class="table-light">
+                            <tr>
+                                <th style="font-size: 12px;">Invoice #</th>
+                                <th style="font-size: 12px;">Customer</th>
+                                <th class="text-center" style="font-size: 12px;">Items</th>
+                                <th class="text-end" style="font-size: 12px;">Total</th>
+                                <th style="font-size: 12px;">Time</th>
+                                <th class="text-center" style="font-size: 12px; width: 130px;">Action</th>
+                            </tr>
+                        </thead>
+                        <tbody id="heldBillsListBody">
+                            <tr><td colspan="6" class="text-center text-muted py-4">Loading held bills...</td></tr>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+            <div class="modal-footer py-2">
+                <button type="button" class="btn btn-secondary btn-sm px-3" data-dismiss="modal">Close</button>
             </div>
         </div>
     </div>
@@ -2469,13 +2518,21 @@
             $('#backendCash').val(totalReceived.toFixed(2));
         }
 
-        let posSubmitMode = 'print'; // 'whatsapp' | 'print' | 'save'
+        let posSubmitMode = 'print'; // 'whatsapp' | 'print' | 'save' | 'hold_quick'
 
-        // Order Status Toggle: Completed (post) / Hold (draft)
-        $(document).on('click', '.pos-order-status-btn', function() {
-            let statusVal = $(this).data('status');
+        function updateHeldBillsBadge(count) {
+            let n = parseInt(count, 10) || 0;
+            let $badge = $('#heldBillsCountBadge');
+            $badge.text(n);
+            if (n > 0) {
+                $badge.removeClass('d-none');
+            } else {
+                $badge.addClass('d-none');
+            }
+        }
+
+        function setOrderStatusUI(statusVal) {
             $('#posActionInput').val(statusVal);
-
             $('.pos-order-status-btn').each(function() {
                 let s = $(this).data('status');
                 let isSel = (s === statusVal);
@@ -2491,6 +2548,212 @@
                         'color': isSel ? '#ffffff' : '#b45309',
                         'border': '1px solid #f59e0b'
                     }).toggleClass('active', isSel);
+                }
+            });
+        }
+
+        function resetPosCartState() {
+            cart = [];
+            $('#pos_edit_id').remove();
+            $('#pos_booking_id').remove();
+            $('#summaryDiscount').val(0);
+            $('#backendExtraDiscount').val(0);
+            $('.receipt-amount').val('');
+            $('#backendCash').val(0);
+            $('#returnedChange').val('0.00');
+            $('#totalReceivedDisplay').text('0.00');
+            // Reset customer to Walking Customer
+            $('#unifiedCustomerSelect').val('walkin').trigger('change');
+            $('#walkinNameInput').val('Walking Customer');
+            setOrderStatusUI('post');
+            renderCart();
+        }
+
+        // Order Status Toggle: Completed (post) / Hold (draft)
+        $(document).on('click', '.pos-order-status-btn', function() {
+            let statusVal = $(this).data('status');
+            setOrderStatusUI(statusVal);
+
+            // If user clicks Hold while cart has items, immediately move bill to Held Bills & clear cart
+            if (statusVal === 'draft' && cart.length > 0) {
+                posSubmitMode = 'hold_quick';
+                $('#posCheckoutForm').trigger('submit');
+            }
+        });
+
+        // Clear Cart Quick Action
+        $(document).on('click', '#btnClearPosCart', function() {
+            if (cart.length === 0) return;
+            Swal.fire({
+                title: 'Clear Cart?',
+                text: 'Remove all items from the current bill?',
+                icon: 'warning',
+                showCancelButton: true,
+                confirmButtonColor: '#dc2626',
+                confirmButtonText: 'Yes, Clear'
+            }).then((res) => {
+                if (res.isConfirmed) {
+                    resetPosCartState();
+                }
+            });
+        });
+
+        // Open Held Bills Modal & Load List
+        function loadHeldBillsModalList() {
+            $('#heldBillsListBody').html('<tr><td colspan="6" class="text-center text-muted py-4"><i class="fas fa-spinner fa-spin me-1"></i> Loading held bills...</td></tr>');
+            $.get('{{ route("pos.held_bills") }}', function(res) {
+                if (!res.ok || !res.bills || res.bills.length === 0) {
+                    updateHeldBillsBadge(0);
+                    $('#heldBillsListBody').html('<tr><td colspan="6" class="text-center text-muted py-4">No held bills found.</td></tr>');
+                    return;
+                }
+                updateHeldBillsBadge(res.count);
+                let rows = '';
+                res.bills.forEach(function(b) {
+                    rows += `<tr>
+                        <td class="fw-bold text-primary">#${b.invoice_no}</td>
+                        <td class="fw-medium">${$('<div>').text(b.customer_name).html()}</td>
+                        <td class="text-center"><span class="badge bg-secondary">${b.total_items}</span></td>
+                        <td class="text-end fw-bold">Rs. ${parseFloat(b.total_net || 0).toFixed(2)}</td>
+                        <td class="text-muted small">${b.created_at}</td>
+                        <td class="text-center">
+                            <div class="d-inline-flex align-items-center" style="gap: 8px;">
+                                <button type="button" class="btn btn-sm btn-success btn-resume-held-bill" data-id="${b.id}" title="Continue Bill" style="padding: 5px 10px;">
+                                    <i class="fas fa-play"></i>
+                                </button>
+                                <button type="button" class="btn btn-sm btn-outline-danger btn-delete-held-bill" data-id="${b.id}" title="Delete Held Bill" style="padding: 5px 10px;">
+                                    <i class="fas fa-trash-alt"></i>
+                                </button>
+                            </div>
+                        </td>
+                    </tr>`;
+                });
+                $('#heldBillsListBody').html(rows);
+            }).fail(function() {
+                $('#heldBillsListBody').html('<tr><td colspan="6" class="text-center text-danger py-4">Failed to load held bills.</td></tr>');
+            });
+        }
+
+        $(document).on('click', '#btnHeldBillsModal', function() {
+            $('#heldBillsModal').modal('show');
+            loadHeldBillsModalList();
+        });
+
+        function applyHeldBillToCart(bill) {
+            resetPosCartState();
+            if ($('#pos_booking_id').length === 0) {
+                $('#posCheckoutForm').append('<input type="hidden" name="booking_id" id="pos_booking_id" value="' + bill.id + '">');
+            } else {
+                $('#pos_booking_id').val(bill.id);
+            }
+
+            if (bill.customer_id) {
+                $('#unifiedCustomerSelect').val(String(bill.customer_id)).trigger('change');
+            } else {
+                $('#unifiedCustomerSelect').val('walkin').trigger('change');
+                $('#walkinNameInput').val(bill.walkin_name || 'Walking Customer');
+            }
+
+            (bill.items || []).forEach(function(item) {
+                if (item.is_manual) {
+                    cart.push({
+                        id: item.id,
+                        product_id: null,
+                        name: item.name,
+                        price: item.price,
+                        retailPrice: item.price,
+                        wholesalePrice: item.price,
+                        weightPerPiece: 0,
+                        qty: item.qty,
+                        stock: 999999,
+                        sizeMode: item.size_mode || 'pieces',
+                        piecesPerBox: 1,
+                        variantData: item.variant_data || '',
+                        is_manual: 1,
+                        vendor_id: item.vendor_id,
+                        purchase_price: item.purchase_price || 0
+                    });
+                } else {
+                    addToCart(
+                        item.id,
+                        item.name,
+                        item.price,
+                        999999,
+                        item.qty,
+                        item.size_mode,
+                        item.pieces_per_box,
+                        item.variant_data,
+                        item.price,
+                        item.price,
+                        0
+                    );
+                }
+            });
+
+            if (bill.discount > 0) {
+                $('#summaryDiscount').val(bill.discount);
+            }
+            renderCart();
+            $('#heldBillsModal').modal('hide');
+
+            Swal.fire({
+                toast: true,
+                position: 'top-end',
+                icon: 'info',
+                title: 'Resumed Held Bill #' + bill.invoice_no,
+                showConfirmButton: false,
+                timer: 2500
+            });
+        }
+
+        $(document).on('click', '.btn-resume-held-bill', function() {
+            let billId = $(this).data('id');
+            let proceed = function() {
+                $.get('{{ url("/pos/held-bills") }}/' + billId, function(res) {
+                    if (res.ok && res.bill) {
+                        applyHeldBillToCart(res.bill);
+                    }
+                }).fail(function() {
+                    Swal.fire('Error', 'Failed to load held bill.', 'error');
+                });
+            };
+
+            if (cart.length > 0) {
+                Swal.fire({
+                    title: 'Replace Current Cart?',
+                    text: 'Current cart items will be replaced by the held bill.',
+                    icon: 'question',
+                    showCancelButton: true,
+                    confirmButtonText: 'Continue Held Bill'
+                }).then((r) => {
+                    if (r.isConfirmed) proceed();
+                });
+            } else {
+                proceed();
+            }
+        });
+
+        $(document).on('click', '.btn-delete-held-bill', function() {
+            let billId = $(this).data('id');
+            Swal.fire({
+                title: 'Delete Held Bill?',
+                icon: 'warning',
+                showCancelButton: true,
+                confirmButtonColor: '#dc2626',
+                confirmButtonText: 'Delete'
+            }).then((r) => {
+                if (r.isConfirmed) {
+                    $.ajax({
+                        url: '{{ url("/pos/held-bills") }}/' + billId,
+                        method: 'DELETE',
+                        data: { _token: '{{ csrf_token() }}' },
+                        success: function(res) {
+                            if (res.ok) {
+                                updateHeldBillsBadge(res.count);
+                                loadHeldBillsModalList();
+                            }
+                        }
+                    });
                 }
             });
         });
@@ -2570,7 +2833,22 @@
                 data: $(this).serialize(),
                 success: function(response) {
                     if (response.ok) {
-                        if (posSubmitMode === 'print') {
+                        if (response.held_count !== undefined) {
+                            updateHeldBillsBadge(response.held_count);
+                        }
+                        if (posSubmitMode === 'hold_quick' || (isHold && posSubmitMode === 'save')) {
+                            $btns.prop('disabled', false);
+                            $activeBtn.html(origHtml);
+                            resetPosCartState();
+                            Swal.fire({
+                                toast: true,
+                                position: 'top-end',
+                                icon: 'success',
+                                title: 'Bill #' + (response.invoice_no || response.booking_id) + ' moved to Held Bills!',
+                                showConfirmButton: false,
+                                timer: 2500
+                            });
+                        } else if (posSubmitMode === 'print') {
                             let receiptUrl = response.receipt_url || response.invoice_url || "{{ route('pos.index') }}";
                             if (receiptUrl.indexOf('from=pos') === -1) {
                                 receiptUrl += (receiptUrl.indexOf('?') > -1 ? '&' : '?') + 'from=pos';

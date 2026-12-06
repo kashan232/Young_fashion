@@ -1230,7 +1230,7 @@
             $('#vcategory').val(category || '');
             $('#vstatus').val(status !== undefined && status !== '' ? status : '1');
             $('#vphone').val(phone);
-            $('#opening_balance').val(balance).prop('readonly', true);
+            $('#opening_balance').val(balance !== '' && balance !== undefined ? balance : '0').prop('readonly', false);
             $('#vpayment_due_date').val(dueDate || '');
             $('#vpayment_day').val(dueDay || '');
             $('#vcredit_limit').val(creditLimit || '');

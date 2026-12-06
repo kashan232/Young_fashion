@@ -647,6 +647,30 @@
             @endforeach
         @endif
     </datalist>
+                                    {{-- Quick Apply Prices & Alert Qty to All Variants --}}
+                                    <div class="mb-3 p-2 px-3 rounded border bg-light d-flex flex-wrap align-items-end gap-2" id="quickApplyAllBar">
+                                        <div class="fw-bold text-primary small me-2 align-self-center text-nowrap">
+                                            <i class="fas fa-bolt me-1"></i>Quick Apply All:
+                                        </div>
+                                        <div style="min-width: 150px; flex: 1;">
+                                            <label class="form-label mb-1 fw-bold text-muted" style="font-size: 11px;">Quick Sale Price (All)</label>
+                                            <input type="number" step="any" min="0" id="quick_all_sale_price" class="form-control form-control-sm" placeholder="e.g. 2500">
+                                        </div>
+                                        <div style="min-width: 150px; flex: 1;">
+                                            <label class="form-label mb-1 fw-bold text-muted" style="font-size: 11px;">Quick Purchase Price (All)</label>
+                                            <input type="number" step="any" min="0" id="quick_all_purchase_price" class="form-control form-control-sm" placeholder="e.g. 1800">
+                                        </div>
+                                        <div style="min-width: 130px; flex: 0.8;">
+                                            <label class="form-label mb-1 fw-bold text-muted" style="font-size: 11px;">Quick Alert Qty (All)</label>
+                                            <input type="number" step="any" min="0" id="quick_all_alert_qty" class="form-control form-control-sm" placeholder="e.g. 5">
+                                        </div>
+                                        <div>
+                                            <button type="button" id="btnQuickApplyAll" class="btn btn-sm btn-primary fw-bold px-3">
+                                                <i class="fas fa-check-double me-1"></i>Apply All
+                                            </button>
+                                        </div>
+                                    </div>
+
                                     <div id="variantsContainer">
                                         <div id="variantSectionsWrapper">
                                             <!-- Variant sections injected by JS -->
@@ -1501,6 +1525,23 @@
                 if (purchInput) purchInput.addEventListener('input', () => { manualPrices[vid + '_purch'] = true; });
                 if (wholesaleInput) wholesaleInput.addEventListener('input', () => { manualPrices[vid + '_wholesale'] = true; });
 
+                // Apply Quick All values to newly added rows if set
+                const qSaleVal = document.getElementById('quick_all_sale_price')?.value;
+                const qPurchVal = document.getElementById('quick_all_purchase_price')?.value;
+                const qAlertVal = document.getElementById('quick_all_alert_qty')?.value;
+                if (qSaleVal !== '' && qSaleVal !== undefined && saleInput) {
+                    saleInput.value = qSaleVal;
+                    manualPrices[vid + '_sale'] = true;
+                }
+                if (qPurchVal !== '' && qPurchVal !== undefined && purchInput) {
+                    purchInput.value = qPurchVal;
+                    manualPrices[vid + '_purch'] = true;
+                }
+                const alertInput = tr.querySelector('input[name="variant_alert_qty[]"]');
+                if (qAlertVal !== '' && qAlertVal !== undefined && alertInput) {
+                    alertInput.value = qAlertVal;
+                }
+
                 if (convInput) {
                     let convTimer = null;
                     convInput.addEventListener('input', function() {
@@ -2222,6 +2263,47 @@
             if (thumbClick) thumbClick.addEventListener('click', openGalleryHandler);
             if (viewBtn) viewBtn.addEventListener('click', openGalleryHandler);
         }
+
+        // Quick Apply All (Sale Price, Purchase Price, Alert Qty)
+        function applyQuickAllValues(showToast) {
+            const qSale = document.getElementById('quick_all_sale_price')?.value;
+            const qPurch = document.getElementById('quick_all_purchase_price')?.value;
+            const qAlert = document.getElementById('quick_all_alert_qty')?.value;
+
+            if (qSale !== '' && qSale !== undefined) {
+                document.querySelectorAll('input[name="variant_sale_price[]"]').forEach(el => {
+                    el.value = qSale;
+                });
+            }
+            if (qPurch !== '' && qPurch !== undefined) {
+                document.querySelectorAll('input[name="variant_purchase_price[]"]').forEach(el => {
+                    el.value = qPurch;
+                });
+            }
+            if (qAlert !== '' && qAlert !== undefined) {
+                document.querySelectorAll('input[name="variant_alert_qty[]"]').forEach(el => {
+                    el.value = qAlert;
+                });
+            }
+
+            if (showToast && typeof Swal !== 'undefined') {
+                Swal.fire({
+                    toast: true,
+                    position: 'top-end',
+                    icon: 'success',
+                    title: 'Applied to all variants!',
+                    showConfirmButton: false,
+                    timer: 1500
+                });
+            }
+        }
+
+        document.addEventListener('DOMContentLoaded', function() {
+            document.getElementById('btnQuickApplyAll')?.addEventListener('click', () => applyQuickAllValues(true));
+            ['quick_all_sale_price', 'quick_all_purchase_price', 'quick_all_alert_qty'].forEach(id => {
+                document.getElementById(id)?.addEventListener('input', () => applyQuickAllValues(false));
+            });
+        });
 
     </script>
 @endsection

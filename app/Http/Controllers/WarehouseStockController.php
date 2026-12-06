@@ -59,7 +59,10 @@ class WarehouseStockController extends Controller
 
     public function index()
     {
-        $stocks = WarehouseStock::with(['warehouse', 'product'])->latest()->paginate(15);
+        $stocks = WarehouseStock::with(['warehouse', 'product'])
+            ->whereNotIn('warehouse_id', \App\Models\Warehouse::shopIds())
+            ->latest()
+            ->paginate(15);
 
         // Pre-check which products have variants so UI can show variant badge & colors
         foreach ($stocks as $stock) {

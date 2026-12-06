@@ -355,6 +355,9 @@ Route::middleware('auth')->group(function () {
     Route::get('/invoice-series/generate-no', [SaleController::class, 'generateInvoiceNoAjax'])->name('invoice_series.generate_no');
     Route::get('pos', [App\Http\Controllers\POSController::class, 'index'])->middleware('permission:sales.create')->name('pos.index');
     Route::post('/pos/search-invoice', [App\Http\Controllers\POSController::class, 'searchInvoice'])->middleware('permission:sales.create')->name('pos.search_invoice');
+    Route::get('/pos/held-bills', [App\Http\Controllers\POSController::class, 'heldBills'])->middleware('permission:sales.create')->name('pos.held_bills');
+    Route::get('/pos/held-bills/{id}', [App\Http\Controllers\POSController::class, 'getHeldBill'])->middleware('permission:sales.create')->name('pos.held_bill.show');
+    Route::delete('/pos/held-bills/{id}', [App\Http\Controllers\POSController::class, 'deleteHeldBill'])->middleware('permission:sales.create')->name('pos.held_bill.delete');
     Route::get('/products/search', [ProductController::class, 'searchProducts'])->name('products.search');
     Route::get('/search-product-name', [SaleController::class, 'searchpname'])->name('search-product-name');
     Route::post('/sales/scan-barcode', [SaleController::class, 'scanBarcode'])->name('sales.scan_barcode');

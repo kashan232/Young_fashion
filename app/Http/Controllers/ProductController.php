@@ -467,7 +467,9 @@ class ProductController extends Controller
             'brand',
             'webImages',
             'activeDiscounts',
-        ])->withSum('warehouseStocks', 'total_pieces');
+        ])->withSum(['warehouseStocks' => function ($q) {
+            $q->whereIn('warehouse_id', \App\Models\Warehouse::shopIds());
+        }], 'total_pieces');
 
         // ── Filters ──
         if ($request->filled('search')) {

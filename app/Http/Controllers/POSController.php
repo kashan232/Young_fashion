@@ -495,7 +495,110 @@ class POSController extends Controller
         natsort($allSizes);
         $allSizes = array_values($allSizes);
 
-        return view('admin_panel.pos.index', compact('posProducts', 'customers', 'accounts', 'vendors', 'editSaleData', 'categories', 'brands', 'allColors', 'allSizes'));
+        $heldBillsCount = \App\Models\Sale::where('sale_status', 'draft')->count();
+
+        return view('admin_panel.pos.index', compact('posProducts', 'customers', 'accounts', 'vendors', 'editSaleData', 'categories', 'brands', 'allColors', 'allSizes', 'heldBillsCount'));
+    }
+
+    public function heldBills()
+    {
+        $held = \App\Models\Sale::with('customer_relation')
+            ->where('sale_status', 'draft')
+            ->orderBy('id', 'desc')
+            ->get()
+            ->map(function ($s) {
+                $custName = $s->customer_relation
+                    ? $s->customer_relation->customer_name
+                    : ($s->walkin_name ?: 'Walking Customer');
+                return [
+                    'id' => $s->id,
+                    'invoice_no' => $s->invoice_no,
+                    'customer_name' => $custName,
+                    'total_items' => (float) $s->total_items,
+                    'total_net' => (float) $s->total_net,
+                    'created_at' => $s->created_at ? $s->created_at->format('d M, h:i A') : '',
+                ];
+            });
+
+        return response()->json([
+            'ok' => true,
+            'count' => $held->count(),
+            'bills' => $held,
+        ]);
+    }
+
+    public function getHeldBill($id)
+    {
+        $sale = \App\Models\Sale::with(['items.product', 'customer_relation'])
+            ->where('sale_status', 'draft')
+            ->findOrFail($id);
+
+        $items = [];
+        foreach ($sale->items as $item) {
+            $p = $item->product;
+            $sizeMode = $item->size_mode ?? ($p ? $p->size_mode : 'by_pieces');
+            $ppb = (float) ($item->pieces_per_box > 0 ? $item->pieces_per_box : ($p && $p->pieces_per_box > 0 ? $p->pieces_per_box : 1));
+            $variantData = '';
+            $itemName = $item->product_name ?: ($p ? $p->item_name : 'Item');
+
+            if (!empty($item->color)) {
+                $decoded = base64_decode($item->color, true);
+                $vData = ($decoded !== false) ? json_decode($decoded, true) : json_decode($item->color, true);
+                if (!empty($vData) && is_array($vData)) {
+                    $variantData = base64_encode(json_encode($vData));
+                    $vParts = array_filter([
+                        ($vData['size'] ?? '') !== '-' ? ($vData['size'] ?? '') : '',
+                        ($vData['color'] ?? '') !== '-' ? ($vData['color'] ?? '') : '',
+                    ]);
+                    if (!empty($vParts) && !$item->is_manual) {
+                        $itemName .= ' ' . implode(' | ', $vParts);
+                    }
+                }
+            }
+
+            $itemId = $item->is_manual
+                ? ('MANUAL_' . $item->id . '_' . uniqid())
+                : ($item->product_id . ($variantData ? '|variant|' . $variantData : ''));
+
+            $items[] = [
+                'id' => $itemId,
+                'product_id' => $item->product_id,
+                'name' => $itemName,
+                'price' => (float) $item->price_per_piece,
+                'qty' => (float) ($item->total_pieces > 0 ? $item->total_pieces : $item->qty),
+                'size_mode' => $sizeMode,
+                'pieces_per_box' => $ppb,
+                'variant_data' => $variantData,
+                'item_discount' => (float) $item->discount_amount,
+                'is_manual' => (int) $item->is_manual,
+                'vendor_id' => $item->vendor_id,
+                'purchase_price' => (float) ($item->purchase_price ?? 0),
+            ];
+        }
+
+        return response()->json([
+            'ok' => true,
+            'bill' => [
+                'id' => $sale->id,
+                'invoice_no' => $sale->invoice_no,
+                'customer_id' => $sale->customer_id,
+                'walkin_name' => $sale->walkin_name ?: 'Walking Customer',
+                'discount' => (float) $sale->total_extradiscount,
+                'items' => $items,
+            ],
+        ]);
+    }
+
+    public function deleteHeldBill($id)
+    {
+        $sale = \App\Models\Sale::where('sale_status', 'draft')->findOrFail($id);
+        $sale->items()->delete();
+        $sale->delete();
+
+        return response()->json([
+            'ok' => true,
+            'count' => \App\Models\Sale::where('sale_status', 'draft')->count(),
+        ]);
     }
 
     private function matchSaleItemToVariant($saleItem, $variant)
