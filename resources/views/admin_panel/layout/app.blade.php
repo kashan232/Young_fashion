@@ -1047,6 +1047,11 @@
                                             <li><a href="{{ route('report.balance_sheet') }}"><i class="fa-solid fa-scale-balanced"></i>
                                                     Balance Sheet</a></li>
                                         @endcan
+
+                                        @can('salesmen.report')
+                                            <li><a href="{{ route('salesmen.report') }}"><i class="fas fa-user-tie"></i>
+                                                    Salesman Report</a></li>
+                                        @endcan
                                     </ul>
                                 </div>
                             @endcanany
@@ -1068,6 +1073,30 @@
                             </div>
                         </li>
                         @endcan
+
+                        <!-- Salesmen Module -->
+                        @canany(['salesmen.view', 'salesmen.payments', 'salesmen.report'])
+                        <li class="nav-item">
+                            <a href="#" class="nav-link">
+                                <i class="menu_icon fas fa-user-tag"></i>
+                                <span class="menu-title">Salesmen</span>
+                                <i class="menu-arrow"></i>
+                            </a>
+                            <div class="submenu">
+                                <ul class="submenu-item">
+                                    @can('salesmen.view')
+                                        <li><a href="{{ route('salesmen.index') }}"><i class="fas fa-users"></i> Salesmen List</a></li>
+                                    @endcan
+                                    @can('salesmen.payments')
+                                        <li><a href="{{ route('salesmen.payments') }}"><i class="fas fa-money-bill-wave"></i> Payments & Advances</a></li>
+                                    @endcan
+                                    @can('salesmen.report')
+                                        <li><a href="{{ route('salesmen.report') }}"><i class="fas fa-chart-bar"></i> Salesman Report</a></li>
+                                    @endcan
+                                </ul>
+                            </div>
+                        </li>
+                        @endcanany
 
                         <!-- HR Management Menu (Commented Out) -->
                         {{-- <li class="nav-item">

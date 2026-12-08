@@ -20,6 +20,7 @@ use App\Http\Controllers\PurchaseController;
 use App\Http\Controllers\ReportingController;
 use App\Http\Controllers\RoleController;
 use App\Http\Controllers\SaleController;
+use App\Http\Controllers\SalesmanController;
 use App\Http\Controllers\SalesOfficerController;
 use App\Http\Controllers\StocksController;
 use App\Http\Controllers\StockTransferController;
@@ -286,6 +287,23 @@ Route::middleware('auth')->group(function () {
     Route::post('sales-officers/store', [SalesOfficerController::class, 'store'])->middleware('permission:sales.officers.create')->name('sales-officer.store');
     Route::get('sales-officers/edit/{id}', [SalesOfficerController::class, 'edit'])->middleware('permission:sales.officers.edit')->name('sales.officer.edit');
     Route::delete('sales-officers/{id}', [SalesOfficerController::class, 'destroy'])->middleware('permission:sales.officers.delete')->name('sales-officer.delete');
+
+    // Salesmen Module (Shop Salesmen, Salary/Kharcha Pani, Advances, Ledger & Reports)
+    Route::prefix('salesmen')->name('salesmen.')->group(function () {
+        Route::get('/', [SalesmanController::class, 'index'])->middleware('permission:salesmen.view')->name('index');
+        Route::post('/store', [SalesmanController::class, 'store'])->middleware('permission:salesmen.create|salesmen.edit')->name('store');
+        Route::get('/edit/{id}', [SalesmanController::class, 'edit'])->middleware('permission:salesmen.edit')->name('edit');
+        Route::delete('/{id}', [SalesmanController::class, 'destroy'])->middleware('permission:salesmen.delete')->name('destroy');
+
+        Route::get('/payments', [SalesmanController::class, 'payments'])->middleware('permission:salesmen.payments')->name('payments');
+        Route::post('/transaction/store', [SalesmanController::class, 'storeTransaction'])->middleware('permission:salesmen.payments')->name('transaction.store');
+        Route::post('/bulk-post-salary', [SalesmanController::class, 'bulkPostSalary'])->middleware('permission:salesmen.payments')->name('bulk_post_salary');
+        Route::delete('/transaction/{id}', [SalesmanController::class, 'deleteTransaction'])->middleware('permission:salesmen.payments')->name('transaction.delete');
+        Route::get('/transaction/{id}/print', [SalesmanController::class, 'printReceipt'])->middleware('permission:salesmen.view')->name('transaction.print');
+
+        Route::get('/report', [SalesmanController::class, 'report'])->middleware('permission:salesmen.report')->name('report');
+        Route::get('/{id}/ledger', [SalesmanController::class, 'ledger'])->middleware('permission:salesmen.view')->name('ledger');
+    });
 
     // products
 
