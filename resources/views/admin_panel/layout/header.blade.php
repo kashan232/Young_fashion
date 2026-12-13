@@ -180,7 +180,7 @@
                         <!--=========================*
                                Mobile Menu
                    *===========================-->
-                        <button class="navbar-toggler align-self-center" type="button" data-toggle="minimize">
+                        <button class="navbar-toggler align-self-center" type="button" data-toggle="minimize" id="mobileNavbarToggler">
                             <span class="feather ft-menu text-white"></span>
                         </button>
                         <!--=========================*
@@ -189,6 +189,20 @@
                     </div>
                 </div>
             </div>
+            <script>
+                document.addEventListener('DOMContentLoaded', function () {
+                    var toggler = document.getElementById('mobileNavbarToggler');
+                    var navBottom = document.querySelector('.rt_nav_header.horizontal-layout .nav-bottom');
+                    if (toggler && navBottom) {
+                        toggler.addEventListener('click', function (e) {
+                            e.preventDefault();
+                            e.stopPropagation();
+                            e.stopImmediatePropagation();
+                            navBottom.classList.toggle('header-toggled');
+                        });
+                    }
+                });
+            </script>
             <div class="nav-bottom">
                 <div class="container">
                     <ul class="nav page-navigation">

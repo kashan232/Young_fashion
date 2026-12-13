@@ -188,10 +188,29 @@
             }
 
             .rt_nav_header.horizontal-layout .nav-bottom .page-navigation > .nav-item > .nav-link {
-                padding: 12px 6px;
+                padding: 12px 10px;
                 display: flex;
-                justify-content: space-between;
+                justify-content: flex-start;
                 align-items: center;
+                gap: 12px;
+                border-radius: 6px;
+                font-weight: 500;
+                transition: background-color 0.15s ease;
+            }
+
+            .rt_nav_header.horizontal-layout .nav-bottom .page-navigation > .nav-item > .nav-link:hover {
+                background-color: #f8fafc;
+            }
+
+            .rt_nav_header.horizontal-layout .nav-bottom .page-navigation > .nav-item > .nav-link .menu_icon {
+                width: 20px;
+                text-align: center;
+                font-size: 16px;
+                margin-right: 0;
+            }
+
+            .rt_nav_header.horizontal-layout .nav-bottom .page-navigation > .nav-item > .nav-link .menu-arrow {
+                margin-left: auto;
             }
 
             .rt_nav_header.horizontal-layout .nav-bottom .page-navigation > .nav-item .submenu {
@@ -625,9 +644,23 @@
                         </div>
 
                         <!-- Mobile Hamburger Button -->
-                        <button class="navbar-toggler align-self-center border-0 p-0 text-white ms-1 d-lg-none" type="button" data-toggle="minimize" style="font-size: 18px; outline: none; background: transparent; cursor: pointer;">
+                        <button id="mobileNavbarToggler" class="navbar-toggler align-self-center border-0 p-0 text-white ms-1 d-lg-none" type="button" data-toggle="minimize" style="font-size: 18px; outline: none; background: transparent; cursor: pointer;">
                             <i class="fas fa-bars"></i>
                         </button>
+                        <script>
+                            document.addEventListener('DOMContentLoaded', function () {
+                                var toggler = document.getElementById('mobileNavbarToggler');
+                                var navBottom = document.querySelector('.rt_nav_header.horizontal-layout .nav-bottom');
+                                if (toggler && navBottom) {
+                                    toggler.addEventListener('click', function (e) {
+                                        e.preventDefault();
+                                        e.stopPropagation();
+                                        e.stopImmediatePropagation();
+                                        navBottom.classList.toggle('header-toggled');
+                                    });
+                                }
+                            });
+                        </script>
                     </div>
 
             </div>

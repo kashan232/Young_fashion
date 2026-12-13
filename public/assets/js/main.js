@@ -105,7 +105,8 @@ jQuery(document).ready(function() {
             }
         })
 
-        $(".rt_nav_header.horizontal-layout .nav_wrapper_main .navbar-toggler").on("click", function() {
+        // Handled by #mobileNavbarToggler in header.blade.php to avoid double-toggling
+        $(".rt_nav_header.horizontal-layout .nav_wrapper_main .navbar-toggler:not(#mobileNavbarToggler)").on("click", function() {
             $(".rt_nav_header.horizontal-layout .nav-bottom").toggleClass("header-toggled");
         });
 
