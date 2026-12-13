@@ -564,8 +564,11 @@ class POSController extends Controller
                 'id' => $itemId,
                 'product_id' => $item->product_id,
                 'name' => $itemName,
-                'price' => (float) $item->price_per_piece,
-                'qty' => (float) ($item->total_pieces > 0 ? $item->total_pieces : $item->qty),
+                // SaleController stores the entered unit price in `price`.
+                'price' => (float) (($item->price_per_piece ?? 0) > 0 ? $item->price_per_piece : $item->price),
+                // Restore the same quantity unit that was entered (boxes/loose pieces).
+                'qty' => (float) ($item->qty ?? 0),
+                'total_pieces' => (float) ($item->total_pieces ?? 0),
                 'size_mode' => $sizeMode,
                 'pieces_per_box' => $ppb,
                 'variant_data' => $variantData,

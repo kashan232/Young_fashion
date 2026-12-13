@@ -69,10 +69,10 @@
                     <a href="{{ route('salesmen.report') }}" class="btn btn-outline-dark sm-btn">
                         <i class="fas fa-chart-bar"></i> Report
                     </a>
-                    <button type="button" class="btn btn-warning text-dark sm-btn" data-bs-toggle="modal" data-bs-target="#bulkSalaryModal">
+                    <button type="button" class="btn btn-warning text-dark sm-btn" data-toggle="modal" data-target="#bulkSalaryModal">
                         <i class="fas fa-calendar-check"></i> Bulk Post Salary Due
                     </button>
-                    <button type="button" class="btn btn-success sm-btn" data-bs-toggle="modal" data-bs-target="#newTxModal">
+                    <button type="button" class="btn btn-success sm-btn" data-toggle="modal" data-target="#newTxModal">
                         <i class="fas fa-plus"></i> New Payment / Advance
                     </button>
                 </div>
@@ -307,7 +307,7 @@
                     </div>
                 </div>
                 <div class="modal-footer">
-                    <button type="button" class="btn btn-secondary sm-btn" data-bs-dismiss="modal">Close</button>
+                    <button type="button" class="btn btn-secondary sm-btn" data-dismiss="modal">Close</button>
                     <button type="submit" class="btn btn-success sm-btn">Save Transaction</button>
                 </div>
             </div>
@@ -323,7 +323,7 @@
             <div class="modal-content">
                 <div class="modal-header bg-warning text-dark">
                     <h5 class="modal-title font-weight-bold">Bulk Post Salary Due (Earned)</h5>
-                    <button type="button" class="close text-dark" data-bs-dismiss="modal" aria-label="Close">
+                    <button type="button" class="close text-dark" data-dismiss="modal" aria-label="Close">
                         <span aria-hidden="true">&times;</span>
                     </button>
                 </div>
@@ -347,7 +347,7 @@
                     </div>
                 </div>
                 <div class="modal-footer">
-                    <button type="button" class="btn btn-secondary sm-btn" data-bs-dismiss="modal">Close</button>
+                    <button type="button" class="btn btn-secondary sm-btn" data-dismiss="modal">Close</button>
                     <button type="submit" class="btn btn-warning text-dark sm-btn">Post Salary</button>
                 </div>
             </div>

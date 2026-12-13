@@ -2687,6 +2687,9 @@
                         item.price,
                         0
                     );
+                    let restoredItem = cart[cart.length - 1];
+                    restoredItem.qty = parseFloat(item.qty) || 0;
+                    restoredItem.discount = parseFloat(item.item_discount) || 0;
                 }
             });
 
