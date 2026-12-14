@@ -308,6 +308,11 @@ class FlutterCatalogController extends Controller
         if ($request->has('boxes_quantity') || $request->has('stock_quantity')) {
             $product->boxes_quantity = $request->input('boxes_quantity', $request->input('stock_quantity', 0));
         }
+        if ($request->has('total_m2')) {
+            $product->total_m2 = $request->input('total_m2', 0);
+        } elseif (!$product->exists && is_null($product->total_m2)) {
+            $product->total_m2 = 0;
+        }
         if ($request->has('is_active')) {
             $product->is_active = $request->boolean('is_active') ? 1 : 0;
         } elseif (!$product->exists) {
