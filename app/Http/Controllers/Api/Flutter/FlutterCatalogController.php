@@ -247,6 +247,102 @@ class FlutterCatalogController extends Controller
     }
 
     /**
+     * Store / Update Product
+     * POST /api/v1/flutter/catalog/products
+     */
+    public function storeProduct(Request $request)
+    {
+        $itemName = $request->input('item_name', $request->input('name'));
+        $request->merge(['item_name' => $itemName]);
+
+        $validator = \Illuminate\Support\Facades\Validator::make($request->all(), [
+            'item_name' => 'required|string|max:191',
+        ]);
+
+        if ($validator->fails()) {
+            return response()->json([
+                'status'  => false,
+                'message' => $validator->errors()->first(),
+                'errors'  => $validator->errors(),
+            ], 422);
+        }
+
+        $id = $request->edit_id ?: $request->id;
+        $product = $id ? Product::find($id) : new Product();
+        if ($id && !$product) {
+            return response()->json(['status' => false, 'message' => 'Product not found'], 404);
+        }
+
+        if (!$product->exists && empty($request->item_code)) {
+            $lastId = (int) Product::max('id');
+            $product->item_code = 'ITM-' . str_pad((string) ($lastId + 1), 4, '0', STR_PAD_LEFT);
+        } elseif ($request->filled('item_code')) {
+            $product->item_code = $request->item_code;
+        }
+
+        $product->item_name = $itemName;
+        if ($request->has('category_id')) {
+            $product->category_id = $request->category_id ?: null;
+        }
+        if ($request->has('sub_category_id')) {
+            $product->sub_category_id = $request->sub_category_id ?: null;
+        }
+        if ($request->has('brand_id')) {
+            $product->brand_id = $request->brand_id ?: null;
+        }
+        if ($request->has('unit_id')) {
+            $product->unit_id = $request->unit_id ?: null;
+        }
+        if ($request->has('sale_price_per_piece') || $request->has('regular_price')) {
+            $product->sale_price_per_piece = $request->input('sale_price_per_piece', $request->input('regular_price', 0));
+        }
+        if ($request->has('sale_price_per_box')) {
+            $product->sale_price_per_box = $request->sale_price_per_box;
+        }
+        if ($request->has('purchase_price_per_piece')) {
+            $product->purchase_price_per_piece = $request->purchase_price_per_piece;
+        }
+        if ($request->has('purchase_price_per_box')) {
+            $product->purchase_price_per_box = $request->purchase_price_per_box;
+        }
+        if ($request->has('boxes_quantity') || $request->has('stock_quantity')) {
+            $product->boxes_quantity = $request->input('boxes_quantity', $request->input('stock_quantity', 0));
+        }
+        if ($request->has('is_active')) {
+            $product->is_active = $request->boolean('is_active') ? 1 : 0;
+        } elseif (!$product->exists) {
+            $product->is_active = 1;
+        }
+
+        if ($request->hasFile('image')) {
+            $file = $request->file('image');
+            $filename = time() . '_' . uniqid() . '.' . $file->getClientOriginalExtension();
+            $file->move(public_path('images'), $filename);
+            $product->image = $filename;
+        }
+
+        $product->save();
+
+        return response()->json([
+            'status'  => true,
+            'message' => 'Product saved successfully',
+            'data'    => [
+                'id'                  => $product->id,
+                'item_code'           => $product->item_code,
+                'item_name'           => $product->item_name,
+                'category_id'         => $product->category_id,
+                'sub_category_id'     => $product->sub_category_id,
+                'brand_id'            => $product->brand_id,
+                'unit_id'             => $product->unit_id,
+                'regular_price'       => (float) ($product->sale_price_per_piece ?: $product->sale_price_per_box ?: 0),
+                'stock_quantity'      => (int) ($product->boxes_quantity ?? 0),
+                'image_url'           => $product->image ? $this->assetUrl('images/' . $product->image) : null,
+                'is_active'           => (bool) $product->is_active,
+            ],
+        ]);
+    }
+
+    /**
      * DELETE /api/v1/flutter/catalog/products/{id}
      * Delete entire product article
      */

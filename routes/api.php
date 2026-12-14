@@ -65,6 +65,7 @@ Route::prefix('v1/flutter')->group(function () {
     // ── Catalog & Master Data APIs (Products & Categories Section) ──
     Route::prefix('catalog')->group(function () {
         Route::get('/products', [\App\Http\Controllers\Api\Flutter\FlutterCatalogController::class, 'products']); // All Products catalog with filters
+        Route::post('/products', [\App\Http\Controllers\Api\Flutter\FlutterCatalogController::class, 'storeProduct']); // Store / Update Product
         Route::get('/products/{id}', [\App\Http\Controllers\Api\Flutter\FlutterCatalogController::class, 'productDetails']); // Product with variants & gallery
         Route::delete('/products/{id}', [\App\Http\Controllers\Api\Flutter\FlutterCatalogController::class, 'deleteProduct']);
         Route::post('/products/delete/{id}', [\App\Http\Controllers\Api\Flutter\FlutterCatalogController::class, 'deleteProduct']);
