@@ -137,10 +137,11 @@ class FlutterCatalogController extends Controller
         });
 
         return response()->json([
-            'status'     => true,
-            'message'    => 'Products fetched successfully',
-            'data'       => $items,
-            'pagination' => [
+            'status'         => true,
+            'message'        => 'Products fetched successfully',
+            'total_products' => $paginated->total(),
+            'data'           => $items,
+            'pagination'     => [
                 'total'        => $paginated->total(),
                 'per_page'     => $paginated->perPage(),
                 'current_page' => $paginated->currentPage(),
