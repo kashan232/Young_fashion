@@ -112,6 +112,27 @@ Route::prefix('v1/flutter')->group(function () {
         Route::get('/metadata', [\App\Http\Controllers\Api\Flutter\FlutterCatalogController::class, 'allMetadata']);
     });
 
+    // ── Vendor & Vendor Categories APIs ──
+    Route::get('/vendor-categories', [\App\Http\Controllers\Api\Flutter\FlutterVendorController::class, 'categories']);
+    Route::post('/vendor-categories', [\App\Http\Controllers\Api\Flutter\FlutterVendorController::class, 'storeCategory']);
+    Route::delete('/vendor-categories/{id}', [\App\Http\Controllers\Api\Flutter\FlutterVendorController::class, 'deleteCategory']);
+
+    Route::get('/vendors', [\App\Http\Controllers\Api\Flutter\FlutterVendorController::class, 'vendors']);
+    Route::post('/vendors', [\App\Http\Controllers\Api\Flutter\FlutterVendorController::class, 'storeVendor']);
+    Route::post('/vendors/{id}/toggle-status', [\App\Http\Controllers\Api\Flutter\FlutterVendorController::class, 'toggleStatus']);
+    Route::delete('/vendors/{id}', [\App\Http\Controllers\Api\Flutter\FlutterVendorController::class, 'deleteVendor']);
+    Route::get('/vendors/{id}/balance', [\App\Http\Controllers\Api\Flutter\FlutterVendorController::class, 'balance']);
+    Route::get('/vendors/{id}/ledger', [\App\Http\Controllers\Api\Flutter\FlutterVendorController::class, 'ledger']);
+
+    // ── Purchase & Purchase POS APIs ──
+    Route::get('/purchases', [\App\Http\Controllers\Api\Flutter\FlutterPurchaseController::class, 'index']);
+    Route::get('/purchases/{id}', [\App\Http\Controllers\Api\Flutter\FlutterPurchaseController::class, 'show']);
+    Route::post('/purchases', [\App\Http\Controllers\Api\Flutter\FlutterPurchaseController::class, 'store']);
+    Route::delete('/purchases/{id}', [\App\Http\Controllers\Api\Flutter\FlutterPurchaseController::class, 'destroy']);
+
+    Route::get('/purchase-pos/init', [\App\Http\Controllers\Api\Flutter\FlutterPurchaseController::class, 'posInit']);
+    Route::post('/purchase-pos/store', [\App\Http\Controllers\Api\Flutter\FlutterPurchaseController::class, 'posStore']);
+
     // ── Module E: Product Details (Sab Se Important Screen) ──
     Route::get('/products/{id}', [\App\Http\Controllers\Api\Flutter\FlutterProductController::class, 'showProductDetails']); // Color image gallery, Sizes with live in_stock, Reviews, Recommendations
 
