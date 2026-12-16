@@ -155,6 +155,85 @@ class FlutterCatalogController extends Controller
     }
 
     /**
+     * 1c. POST /api/v1/flutter/catalog/discounts/apply
+     * Bulk Apply / Update Discount on multiple products
+     */
+    public function applyDiscounts(Request $request)
+    {
+        $request->validate([
+            'items'                       => ['required', 'array', 'min:1'],
+            'items.*.product_id'          => ['required', 'integer', 'exists:products,id'],
+            'items.*.discount_percentage' => ['nullable', 'numeric', 'min:0', 'max:100'],
+            'items.*.discount_amount'     => ['nullable', 'numeric', 'min:0'],
+            'items.*.date'                => ['nullable', 'date'],
+            'items.*.status'              => ['nullable', 'in:0,1'],
+        ]);
+
+        $saved = [];
+
+        foreach ($request->items as $item) {
+            $product = Product::findOrFail($item['product_id']);
+            $actualPrice = (float) ($product->sale_price_per_piece ?: $product->sale_price_per_box ?: $product->price ?: 0);
+            $discountPercentage = (float) ($item['discount_percentage'] ?? 0);
+            $discountAmount     = (float) ($item['discount_amount'] ?? 0);
+            $status             = (int) ($item['status'] ?? 1);
+            $date               = $item['date'] ?? now()->toDateString();
+
+            if ($discountPercentage > 0) {
+                $totalDiscount  = round($actualPrice * $discountPercentage / 100, 2);
+                $discountAmount = $totalDiscount;
+            } elseif ($discountAmount > 0) {
+                $totalDiscount      = min($actualPrice, $discountAmount);
+                $discountPercentage = $actualPrice > 0 ? round(($totalDiscount / $actualPrice) * 100, 2) : 0;
+            } else {
+                $totalDiscount      = 0;
+                $discountAmount     = 0;
+                $discountPercentage = 0;
+            }
+
+            ProductDiscount::where('product_id', $product->id)
+                ->whereNotNull('variant_row_id')
+                ->delete();
+
+            if ($totalDiscount <= 0) {
+                ProductDiscount::where('product_id', $product->id)->delete();
+                continue;
+            }
+
+            $finalPrice = round(max(0, $actualPrice - $totalDiscount), 2);
+
+            $discount = ProductDiscount::updateOrCreate(
+                [
+                    'product_id'     => $product->id,
+                    'variant_row_id' => null,
+                ],
+                [
+                    'variant_name'        => null,
+                    'variant_size'        => null,
+                    'variant_color'       => null,
+                    'variant_barcode'     => null,
+                    'actual_price'        => $actualPrice,
+                    'discount_percentage' => $discountPercentage,
+                    'discount_amount'     => $discountAmount,
+                    'total_discount'      => $totalDiscount,
+                    'final_price'         => $finalPrice,
+                    'date'                => $date,
+                    'status'              => $status,
+                ]
+            );
+
+            $saved[] = $discount;
+        }
+
+        return response()->json([
+            'status'        => true,
+            'message'       => count($saved) . ' product discount(s) applied successfully.',
+            'applied_count' => count($saved),
+            'data'          => $saved,
+        ]);
+    }
+
+    /**
      * 1b. GET /api/v1/flutter/catalog/products/{id}
      * Single Product Details with All Variants
      */

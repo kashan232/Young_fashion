@@ -72,6 +72,7 @@ Route::prefix('v1/flutter')->group(function () {
         Route::delete('/products/{id}/variant', [\App\Http\Controllers\Api\Flutter\FlutterCatalogController::class, 'deleteVariant']);
         Route::post('/products/{id}/variant/delete', [\App\Http\Controllers\Api\Flutter\FlutterCatalogController::class, 'deleteVariant']);
         Route::get('/discounts', [\App\Http\Controllers\Api\Flutter\FlutterCatalogController::class, 'discounts']); // Discounted Products
+        Route::post('/discounts/apply', [\App\Http\Controllers\Api\Flutter\FlutterCatalogController::class, 'applyDiscounts']); // Bulk Apply Discount
 
         // Categories
         Route::get('/categories', [\App\Http\Controllers\Api\Flutter\FlutterCatalogController::class, 'categories']);
