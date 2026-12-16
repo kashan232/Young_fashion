@@ -133,6 +133,8 @@ class FlutterCatalogController extends Controller
                 'image_url'           => $imageUrl,
                 'is_active'           => (bool) $product->is_active,
                 'variants_count'      => count($variants),
+                'colors'              => collect($variants)->pluck('name')->filter()->values()->all(),
+                'variants'            => $variants,
             ];
         });
 
