@@ -135,6 +135,8 @@ class FlutterCatalogController extends Controller
                 'variants_count'      => count($variants),
                 'colors'              => collect($variants)->pluck('name')->filter()->values()->all(),
                 'variants'            => $variants,
+                'created_at'          => $product->created_at ? $product->created_at->toDateTimeString() : null,
+                'created_at_formatted'=> $product->created_at ? $product->created_at->format('d M, Y h:i A') : null,
             ];
         });
 
