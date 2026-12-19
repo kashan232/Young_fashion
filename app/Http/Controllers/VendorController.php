@@ -21,6 +21,8 @@ class VendorController extends Controller
         $vendors = Vendor::all();
         $balanceService = app(BalanceService::class);
         $activeVendorsCount = 0;
+        $deactiveVendorsCount = 0;
+        $deactiveDuesAmount = 0;
         $totalPayables = 0;
         $dueThisWeekAmount = 0;
         $dueThisWeekCount = 0;
@@ -33,6 +35,11 @@ class VendorController extends Controller
             $v->live_balance = $balanceService->getVendorBalance($v->id);
             if ((int) ($v->status ?? 1) === 1) {
                 $activeVendorsCount++;
+            } else {
+                $deactiveVendorsCount++;
+                if ($v->live_balance > 0) {
+                    $deactiveDuesAmount += $v->live_balance;
+                }
             }
             if ($v->live_balance > 0) {
                 $totalPayables += $v->live_balance;
@@ -64,6 +71,8 @@ class VendorController extends Controller
         return view('admin_panel.vendors.index', compact(
             'vendors',
             'activeVendorsCount',
+            'deactiveVendorsCount',
+            'deactiveDuesAmount',
             'totalPayables',
             'dueThisWeekAmount',
             'dueThisWeekCount',
@@ -109,6 +118,11 @@ class VendorController extends Controller
 
         if ($request->id) {
             $vendor = Vendor::findOrFail($request->id);
+            if ($data['status'] === 0 && (int) ($vendor->status ?? 1) !== 0) {
+                $data['deactivated_at'] = now();
+            } elseif ($data['status'] === 1) {
+                $data['deactivated_at'] = null;
+            }
             $oldOpening = (float) ($vendor->opening_balance ?? 0);
             $newOpening = $request->filled('opening_balance') ? (float) $request->opening_balance : $oldOpening;
             $data['opening_balance'] = $newOpening;
@@ -214,15 +228,31 @@ class VendorController extends Controller
     public function toggleStatus($id)
     {
         $vendor = Vendor::findOrFail($id);
-        $vendor->status = ((int) ($vendor->status ?? 1) === 1) ? 0 : 1;
+        $newStatus = ((int) ($vendor->status ?? 1) === 1) ? 0 : 1;
+        $vendor->status = $newStatus;
+        $vendor->deactivated_at = $newStatus === 0 ? now() : null;
         $vendor->save();
 
         $activeVendorsCount = Vendor::where('status', 1)->orWhereNull('status')->count();
+        $deactiveVendors = Vendor::where('status', 0)->get();
+        $deactiveVendorsCount = $deactiveVendors->count();
+
+        $balanceService = app(BalanceService::class);
+        $deactiveDuesAmount = 0;
+        foreach ($deactiveVendors as $dv) {
+            $bal = $balanceService->getVendorBalance($dv->id);
+            if ($bal > 0) {
+                $deactiveDuesAmount += $bal;
+            }
+        }
 
         return response()->json([
             'success' => true,
             'status' => (int) $vendor->status,
             'active_count' => $activeVendorsCount,
+            'deactive_count' => $deactiveVendorsCount,
+            'deactive_dues' => number_format((float) $deactiveDuesAmount, 2),
+            'deactivated_at' => $vendor->deactivated_at ? $vendor->deactivated_at->format('d M Y') : null,
             'message' => $vendor->status === 1 ? 'Vendor Activated' : 'Vendor Deactivated',
         ]);
     }

@@ -489,7 +489,7 @@
 
     {{-- Stats Row --}}
     <div class="row mb-4">
-        <div class="col-12 col-sm-6 col-lg-3 mb-3 mb-lg-0">
+        <div class="col-12 col-sm-6 col-lg mb-3 mb-lg-0">
             <div class="vendor-stat-card">
                 <div class="vendor-stat-icon"><i class="fas fa-store"></i></div>
                 <div>
@@ -498,7 +498,7 @@
                 </div>
             </div>
         </div>
-        <div class="col-12 col-sm-6 col-lg-3 mb-3 mb-lg-0">
+        <div class="col-12 col-sm-6 col-lg mb-3 mb-lg-0">
             <div class="vendor-stat-card">
                 <div class="vendor-stat-icon" style="background: #ecfdf5; color: #059669;"><i class="fas fa-user-check"></i></div>
                 <div>
@@ -507,7 +507,19 @@
                 </div>
             </div>
         </div>
-        <div class="col-12 col-sm-6 col-lg-3 mb-3 mb-lg-0">
+        <div class="col-12 col-sm-6 col-lg mb-3 mb-lg-0">
+            <div class="vendor-stat-card" style="border-left: 4px solid #64748b;">
+                <div class="vendor-stat-icon" style="background: #f1f5f9; color: #475569;"><i class="fas fa-user-slash"></i></div>
+                <div>
+                    <div class="vendor-stat-val text-secondary" id="deactiveVendorsCount">{{ $deactiveVendorsCount ?? 0 }}</div>
+                    <div class="vendor-stat-lbl">Deactive Vendors</div>
+                    <div class="small font-weight-bold text-danger mt-1" style="font-size: 0.74rem;">
+                        Dues: Rs. <span id="deactiveDuesAmount">{{ number_format((float) ($deactiveDuesAmount ?? 0), 2) }}</span>
+                    </div>
+                </div>
+            </div>
+        </div>
+        <div class="col-12 col-sm-6 col-lg mb-3 mb-lg-0">
             <div class="vendor-stat-card" style="border-left: 4px solid #ef4444;">
                 <div class="vendor-stat-icon" style="background: #fef2f2; color: #dc2626;"><i class="fas fa-calendar-times"></i></div>
                 <div>
@@ -518,7 +530,7 @@
                 </div>
             </div>
         </div>
-        <div class="col-12 col-sm-6 col-lg-3">
+        <div class="col-12 col-sm-6 col-lg">
             <div class="vendor-stat-card">
                 <div class="vendor-stat-icon" style="background: #fff7ed; color: #ea580c;"><i class="fas fa-file-invoice-dollar"></i></div>
                 <div>
@@ -605,6 +617,9 @@
                                         <span class="status-text">{{ $isActive ? 'Active' : 'Deactive' }}</span>
                                     </span>
                                 @endcan
+                                <div class="deactivated-date-text text-muted small mt-1 {{ (!$isActive && !empty($v->deactivated_at)) ? '' : 'd-none' }}" data-id="{{ $v->id }}" style="font-size: 0.72rem;">
+                                    <i class="far fa-calendar-alt mr-1"></i><span class="deactivated-date-val">{{ !$isActive && !empty($v->deactivated_at) ? \Carbon\Carbon::parse($v->deactivated_at)->format('d M Y') : '' }}</span>
+                                </div>
                             </td>
                             <td class="fw-bold {{ $liveBalance > 0 ? 'text-danger' : 'text-success' }}">
                                 Rs. {{ number_format($liveBalance, 2) }}
@@ -771,6 +786,9 @@
                                 </span>
                             @endcan
                             <span class="badge bg-light text-dark border">#{{ $key + 1 }}</span>
+                        </div>
+                        <div class="deactivated-date-text text-muted small mt-1 {{ (!$isActive && !empty($v->deactivated_at)) ? '' : 'd-none' }}" data-id="{{ $v->id }}" style="font-size: 0.72rem;">
+                            <i class="far fa-calendar-alt mr-1"></i><span class="deactivated-date-val">{{ !$isActive && !empty($v->deactivated_at) ? \Carbon\Carbon::parse($v->deactivated_at)->format('d M Y') : '' }}</span>
                         </div>
                     </div>
 
@@ -1304,7 +1322,7 @@
         });
 
         // Helper to update vendor status across all UI components
-        function syncVendorStatusUI(id, isActive, activeCount) {
+        function syncVendorStatusUI(id, isActive, activeCount, deactiveCount, deactiveDues, deactivatedAt) {
             // 1. Status column pill
             const $statusBtns = $('button.status-toggle-btn[data-id="' + id + '"], span.status-toggle-btn[data-id="' + id + '"]');
             $statusBtns.each(function() {
@@ -1312,6 +1330,19 @@
                 $b.toggleClass('is-active', isActive)
                   .toggleClass('is-deactive', !isActive);
                 $b.find('.status-text').text(isActive ? 'Active' : 'Deactive');
+            });
+
+            // 1b. Deactivated date text
+            const $dateTexts = $('.deactivated-date-text[data-id="' + id + '"]');
+            $dateTexts.each(function() {
+                const $dt = $(this);
+                if (!isActive && deactivatedAt) {
+                    $dt.find('.deactivated-date-val').text(deactivatedAt);
+                    $dt.removeClass('d-none');
+                } else {
+                    $dt.find('.deactivated-date-val').text('');
+                    $dt.addClass('d-none');
+                }
             });
 
             // 2. Action column switch toggles
@@ -1334,9 +1365,15 @@
                 }
             });
 
-            // 4. Update top counter
+            // 4. Update top counters
             if (activeCount !== undefined) {
                 $('#activeVendorsCount').text(activeCount);
+            }
+            if (deactiveCount !== undefined) {
+                $('#deactiveVendorsCount').text(deactiveCount);
+            }
+            if (deactiveDues !== undefined) {
+                $('#deactiveDuesAmount').text(deactiveDues);
             }
         }
 
@@ -1351,7 +1388,7 @@
                 success: function(res) {
                     if (res && res.success) {
                         const isActive = parseInt(res.status, 10) === 1;
-                        syncVendorStatusUI(id, isActive, res.active_count);
+                        syncVendorStatusUI(id, isActive, res.active_count, res.deactive_count, res.deactive_dues, res.deactivated_at);
                     } else {
                         alert('Could not update status.');
                     }

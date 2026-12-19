@@ -13,6 +13,7 @@ class Vendor extends Model
         'name',
         'category',
         'status',
+        'deactivated_at',
         'email',
         'phone',
         'address',
@@ -25,6 +26,10 @@ class Vendor extends Model
         'account_title',
         'account_number',
         'bank_details',
+    ];
+
+    protected $casts = [
+        'deactivated_at' => 'datetime',
     ];
 
     public function ledger()
