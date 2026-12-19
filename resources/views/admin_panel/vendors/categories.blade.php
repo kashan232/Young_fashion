@@ -287,9 +287,20 @@
                                 {{ $cat->description ?: '—' }}
                             </td>
                             <td class="text-center">
-                                <span class="badge {{ $cat->vendors_count > 0 ? 'badge-primary' : 'badge-light border text-muted' }} px-2 py-1 font-weight-bold">
-                                    {{ $cat->vendors_count }} {{ Str::plural('vendor', $cat->vendors_count) }}
-                                </span>
+                                @if ($cat->vendors_count > 0)
+                                    <button type="button"
+                                        class="badge badge-primary px-2 py-1 font-weight-bold border-0 btn-view-cat-vendors"
+                                        style="cursor: pointer;"
+                                        data-name="{{ $cat->name }}"
+                                        data-vendors='@json($cat->vendors)'
+                                        title="Click to view assigned vendors">
+                                        {{ $cat->vendors_count }} {{ Str::plural('vendor', $cat->vendors_count) }} <i class="fas fa-external-link-alt ml-1" style="font-size: 0.65rem;"></i>
+                                    </button>
+                                @else
+                                    <span class="badge badge-light border text-muted px-2 py-1 font-weight-bold">
+                                        0 vendors
+                                    </span>
+                                @endif
                             </td>
                             <td class="text-center">
                                 @if ($cat->status == 1)
@@ -385,6 +396,40 @@
         </div>
     </div>
 </div>
+
+{{-- Assigned Vendors Modal --}}
+<div class="modal fade" id="catVendorsModal" tabindex="-1" role="dialog" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered" role="document">
+        <div class="modal-content border-0 shadow-lg" style="border-radius: 16px;">
+            <div class="modal-header bg-light border-bottom-0 pb-3" style="border-radius: 16px 16px 0 0;">
+                <h5 class="modal-title font-weight-bold text-dark">
+                    <i class="fas fa-store text-primary mr-2"></i>Vendors in <span id="catVendorsModalTitle" class="text-primary"></span>
+                </h5>
+                <button type="button" class="close" data-dismiss="modal" aria-label="Close">
+                    <span aria-hidden="true">&times;</span>
+                </button>
+            </div>
+            <div class="modal-body p-0">
+                <div class="table-responsive">
+                    <table class="table table-hover mb-0">
+                        <thead class="bg-light">
+                            <tr>
+                                <th class="pl-4">Vendor Name</th>
+                                <th>Phone</th>
+                                <th class="text-center">Status</th>
+                                <th class="text-right pr-4">Ledger</th>
+                            </tr>
+                        </thead>
+                        <tbody id="catVendorsModalBody"></tbody>
+                    </table>
+                </div>
+            </div>
+            <div class="modal-footer border-top-0">
+                <button type="button" class="btn btn-light border font-weight-bold" data-dismiss="modal">Close</button>
+            </div>
+        </div>
+    </div>
+</div>
 @endsection
 
 @section('js')
@@ -393,6 +438,34 @@
         if ($.fn.DataTable.isDataTable('.datatable-categories')) {
             $('.datatable-categories').DataTable().destroy();
         }
+        $(document).on('click', '.btn-view-cat-vendors', function() {
+            const catName = $(this).data('name');
+            const vendors = $(this).data('vendors') || [];
+            $('#catVendorsModalTitle').text(catName);
+
+            let html = '';
+            if (vendors.length === 0) {
+                html = '<tr><td colspan="4" class="text-center text-muted py-4">No vendors assigned.</td></tr>';
+            } else {
+                vendors.forEach(function(v) {
+                    const isActive = parseInt(v.status ?? 1, 10) === 1;
+                    const statusBadge = isActive
+                        ? '<span class="badge badge-success px-2 py-1">Active</span>'
+                        : '<span class="badge badge-secondary px-2 py-1">Deactive</span>';
+                    const ledgerUrl = "{{ url('vendor') }}/" + v.id + "/ledger";
+                    html += '<tr>' +
+                        '<td class="pl-4 font-weight-bold text-dark">' + $('<div>').text(v.name).html() + '</td>' +
+                        '<td class="text-muted">' + $('<div>').text(v.phone || '—').html() + '</td>' +
+                        '<td class="text-center">' + statusBadge + '</td>' +
+                        '<td class="text-right pr-4"><a href="' + ledgerUrl + '" class="btn btn-sm btn-outline-primary"><i class="fas fa-book mr-1"></i>Ledger</a></td>' +
+                        '</tr>';
+                });
+            }
+
+            $('#catVendorsModalBody').html(html);
+            $('#catVendorsModal').modal('show');
+        });
+
         $('.datatable-categories').DataTable({
             "pageLength": 10,
             "order": [],

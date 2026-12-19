@@ -18,7 +18,9 @@ class FlutterVendorController extends Controller
      */
     public function categories(Request $request)
     {
-        $query = VendorCategory::withCount('vendors')->orderBy('id', 'desc');
+        $query = VendorCategory::withCount('vendors')
+            ->with(['vendors:id,name,category,phone,status,deactivated_at'])
+            ->orderBy('id', 'desc');
 
         if ($request->filled('status')) {
             $query->where('status', (int) $request->status);

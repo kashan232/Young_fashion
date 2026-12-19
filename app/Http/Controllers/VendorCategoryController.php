@@ -11,7 +11,10 @@ class VendorCategoryController extends Controller
     // List all vendor categories
     public function index()
     {
-        $categories = VendorCategory::withCount('vendors')->orderBy('id', 'desc')->get();
+        $categories = VendorCategory::withCount('vendors')
+            ->with(['vendors:id,name,category,phone,status,deactivated_at'])
+            ->orderBy('id', 'desc')
+            ->get();
         return view('admin_panel.vendors.categories', compact('categories'));
     }
 
