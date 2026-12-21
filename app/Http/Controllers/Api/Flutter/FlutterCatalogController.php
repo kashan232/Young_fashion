@@ -259,7 +259,20 @@ class FlutterCatalogController extends Controller
         }
 
         // Map variants with their images, stock, and individual discount
-        $mappedVariants = array_map(function ($v) use ($salePrice, $product) {
+        $variantStockService = app(\App\Services\VariantStockService::class);
+        $shopVariants = $variantStockService->getShopVariantsWithStock($product);
+        $whVariants   = $variantStockService->getVariantsWithStock($product);
+
+        $shopMap = [];
+        foreach ($shopVariants as $sv) {
+            $shopMap[$sv['variant_key']] = $sv;
+        }
+        $whMap = [];
+        foreach ($whVariants as $wv) {
+            $whMap[$wv['variant_key']] = $wv;
+        }
+
+        $mappedVariants = array_map(function ($v) use ($salePrice, $product, $shopMap, $whMap) {
             $vPrice = isset($v['sale_price']) && (float)$v['sale_price'] > 0 ? (float)$v['sale_price'] : $salePrice;
             
             // Check discount for this specific variant row_id
@@ -273,14 +286,30 @@ class FlutterCatalogController extends Controller
                 }
             }
 
+            $vName  = $v['name'] ?? $product->item_name;
+            $vSize  = (string) ($v['size'] ?? '-');
+            $vColor = (string) ($v['color'] ?? '-');
+            $vKey   = $vName . '|' . $vSize . '|' . $vColor;
+
+            $sVar = $shopMap[$vKey] ?? null;
+            $wVar = $whMap[$vKey] ?? null;
+
+            $vShopStock   = $sVar ? (int) $sVar['shop_stock'] : 0;
+            $vGodownStock = $wVar ? (int) $wVar['current_stock'] : 0;
+            $vTotalStock  = $vShopStock + $vGodownStock;
+            $vFallback    = (int) ($v['stock'] ?? 0);
+            $effectiveStock = $vTotalStock > 0 ? $vTotalStock : $vFallback;
+
             return [
                 'row_id'              => $v['row_id'] ?? null,
                 'name'                => $v['name'] ?? null,
                 'size'                => $v['size'] ?? null,
                 'color'               => $v['color'] ?? null,
                 'barcode'             => $v['barcode'] ?? null,
-                'stock'               => (int) ($v['stock'] ?? 0),
-                'in_stock'            => ((int) ($v['stock'] ?? 0)) > 0,
+                'stock'               => $effectiveStock,
+                'shop_stock'          => $vShopStock,
+                'godown_stock'        => $vGodownStock,
+                'in_stock'            => $effectiveStock > 0,
                 'regular_price'       => $vPrice,
                 'final_price'         => $vFinalPrice,
                 'has_discount'        => $vDiscount ? true : false,
