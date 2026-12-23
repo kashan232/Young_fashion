@@ -432,11 +432,34 @@ class FlutterCatalogController extends Controller
             $product->is_active = 1;
         }
 
-        if ($request->hasFile('image')) {
-            $file = $request->file('image');
-            $filename = time() . '_' . uniqid() . '.' . $file->getClientOriginalExtension();
-            $file->move(public_path('images'), $filename);
+        $imageFile = $request->file('image') ?? $request->file('photo') ?? $request->file('pic');
+        if ($imageFile) {
+            $ext = $imageFile->getClientOriginalExtension() ?: 'jpg';
+            $filename = time() . '_' . uniqid() . '.' . $ext;
+            $imageFile->move(public_path('images'), $filename);
             $product->image = $filename;
+        } else {
+            $base64Image = $request->input('image_base64')
+                ?? (is_string($request->input('image')) ? $request->input('image') : null)
+                ?? (is_string($request->input('photo')) ? $request->input('photo') : null)
+                ?? (is_string($request->input('pic')) ? $request->input('pic') : null);
+
+            if ($base64Image && !str_starts_with($base64Image, 'http://') && !str_starts_with($base64Image, 'https://')) {
+                $ext = 'jpg';
+                if (preg_match('/^data:image\/(\w+);base64,/', $base64Image, $matches)) {
+                    $ext = strtolower($matches[1]) === 'jpeg' ? 'jpg' : strtolower($matches[1]);
+                    $base64Image = substr($base64Image, strpos($base64Image, ',') + 1);
+                }
+                $decoded = base64_decode($base64Image, true);
+                if ($decoded !== false) {
+                    $filename = time() . '_' . uniqid() . '.' . $ext;
+                    if (!is_dir(public_path('images'))) {
+                        mkdir(public_path('images'), 0755, true);
+                    }
+                    file_put_contents(public_path('images/' . $filename), $decoded);
+                    $product->image = $filename;
+                }
+            }
         }
 
         $product->save();
