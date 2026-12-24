@@ -393,18 +393,28 @@ class FlutterCatalogController extends Controller
             $product->item_code = $request->item_code;
         }
 
+        $resolveId = function ($value, string $modelClass) {
+            if (empty($value)) {
+                return null;
+            }
+            if (is_numeric($value)) {
+                return (int) $value;
+            }
+            return $modelClass::where('name', trim((string) $value))->value('id');
+        };
+
         $product->item_name = $itemName;
         if ($request->has('category_id') || $request->has('category')) {
-            $product->category_id = $request->input('category_id', $request->input('category')) ?: null;
+            $product->category_id = $resolveId($request->input('category_id', $request->input('category')), Category::class);
         }
         if ($request->has('sub_category_id') || $request->has('sub_category') || $request->has('subcategory_id')) {
-            $product->sub_category_id = $request->input('sub_category_id', $request->input('sub_category', $request->input('subcategory_id'))) ?: null;
+            $product->sub_category_id = $resolveId($request->input('sub_category_id', $request->input('sub_category', $request->input('subcategory_id'))), Subcategory::class);
         }
         if ($request->has('brand_id') || $request->has('brand')) {
-            $product->brand_id = $request->input('brand_id', $request->input('brand')) ?: null;
+            $product->brand_id = $resolveId($request->input('brand_id', $request->input('brand')), Brand::class);
         }
         if ($request->has('unit_id') || $request->has('unit')) {
-            $product->unit_id = $request->input('unit_id', $request->input('unit')) ?: null;
+            $product->unit_id = $resolveId($request->input('unit_id', $request->input('unit')), Unit::class);
         }
         if ($request->has('rack_shelf') || $request->has('rack') || $request->has('shelf')) {
             $product->rack_shelf = $request->input('rack_shelf', $request->input('rack', $request->input('shelf'))) ?: null;
