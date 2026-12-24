@@ -394,17 +394,25 @@ class FlutterCatalogController extends Controller
         }
 
         $product->item_name = $itemName;
-        if ($request->has('category_id')) {
-            $product->category_id = $request->category_id ?: null;
+        if ($request->has('category_id') || $request->has('category')) {
+            $product->category_id = $request->input('category_id', $request->input('category')) ?: null;
         }
-        if ($request->has('sub_category_id')) {
-            $product->sub_category_id = $request->sub_category_id ?: null;
+        if ($request->has('sub_category_id') || $request->has('sub_category') || $request->has('subcategory_id')) {
+            $product->sub_category_id = $request->input('sub_category_id', $request->input('sub_category', $request->input('subcategory_id'))) ?: null;
         }
-        if ($request->has('brand_id')) {
-            $product->brand_id = $request->brand_id ?: null;
+        if ($request->has('brand_id') || $request->has('brand')) {
+            $product->brand_id = $request->input('brand_id', $request->input('brand')) ?: null;
         }
-        if ($request->has('unit_id')) {
-            $product->unit_id = $request->unit_id ?: null;
+        if ($request->has('unit_id') || $request->has('unit')) {
+            $product->unit_id = $request->input('unit_id', $request->input('unit')) ?: null;
+        }
+        if ($request->has('rack_shelf') || $request->has('rack') || $request->has('shelf')) {
+            $product->rack_shelf = $request->input('rack_shelf', $request->input('rack', $request->input('shelf'))) ?: null;
+        }
+        if ($request->has('size_mode')) {
+            $product->size_mode = $request->input('size_mode') ?: 'by_size';
+        } elseif (!$product->exists && empty($product->size_mode)) {
+            $product->size_mode = 'by_size';
         }
         if ($request->has('sale_price_per_piece') || $request->has('regular_price')) {
             $product->sale_price_per_piece = $request->input('sale_price_per_piece', $request->input('regular_price', 0));
