@@ -465,6 +465,37 @@ class FlutterCatalogController extends Controller
             }
         }
 
+        if ($request->has('variants')) {
+            $rawVariants = $request->input('variants');
+            if (is_string($rawVariants)) {
+                $rawVariants = json_decode($rawVariants, true) ?? [];
+            }
+            if (is_array($rawVariants)) {
+                $normalizedVariants = [];
+                foreach ($rawVariants as $v) {
+                    if (!is_array($v)) {
+                        continue;
+                    }
+                    $normalizedVariants[] = [
+                        'row_id'          => $v['row_id'] ?? ('row_' . uniqid()),
+                        'name'            => $v['name'] ?? $itemName,
+                        'size'            => $v['size'] ?? null,
+                        'color'           => $v['color'] ?? null,
+                        'barcode'         => $v['barcode'] ?? null,
+                        'stock'           => (int) ($v['stock'] ?? 0),
+                        'sale_price'      => isset($v['sale_price']) ? (float) $v['sale_price'] : (isset($v['regular_price']) ? (float) $v['regular_price'] : 0),
+                        'purchase_price'  => isset($v['purchase_price']) ? (float) $v['purchase_price'] : 0,
+                        'images'          => isset($v['images']) && is_array($v['images']) ? $v['images'] : [],
+                        'is_base_variant' => !empty($v['is_base_variant']) || !empty($v['is_base']),
+                    ];
+                }
+                $product->color = json_encode($normalizedVariants);
+            }
+        } elseif ($request->has('color')) {
+            $rawColor = $request->input('color');
+            $product->color = is_array($rawColor) ? json_encode($rawColor) : $rawColor;
+        }
+
         $product->save();
 
         return response()->json([
