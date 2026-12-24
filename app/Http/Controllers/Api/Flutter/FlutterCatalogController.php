@@ -436,7 +436,10 @@ class FlutterCatalogController extends Controller
         if ($imageFile) {
             $ext = $imageFile->getClientOriginalExtension() ?: 'jpg';
             $filename = time() . '_' . uniqid() . '.' . $ext;
-            $imageFile->move(public_path('images'), $filename);
+            if (!is_dir(public_path('uploads/products'))) {
+                mkdir(public_path('uploads/products'), 0755, true);
+            }
+            $imageFile->move(public_path('uploads/products'), $filename);
             $product->image = $filename;
         } else {
             $base64Image = $request->input('image_base64')
@@ -453,10 +456,10 @@ class FlutterCatalogController extends Controller
                 $decoded = base64_decode($base64Image, true);
                 if ($decoded !== false) {
                     $filename = time() . '_' . uniqid() . '.' . $ext;
-                    if (!is_dir(public_path('images'))) {
-                        mkdir(public_path('images'), 0755, true);
+                    if (!is_dir(public_path('uploads/products'))) {
+                        mkdir(public_path('uploads/products'), 0755, true);
                     }
-                    file_put_contents(public_path('images/' . $filename), $decoded);
+                    file_put_contents(public_path('uploads/products/' . $filename), $decoded);
                     $product->image = $filename;
                 }
             }
@@ -477,7 +480,7 @@ class FlutterCatalogController extends Controller
                 'unit_id'             => $product->unit_id,
                 'regular_price'       => (float) ($product->sale_price_per_piece ?: $product->sale_price_per_box ?: 0),
                 'stock_quantity'      => (int) ($product->boxes_quantity ?? 0),
-                'image_url'           => $product->image ? $this->assetUrl('images/' . $product->image) : null,
+                'image_url'           => $product->image ? $this->assetUrl('uploads/products/' . $product->image) : null,
                 'is_active'           => (bool) $product->is_active,
             ],
         ]);
