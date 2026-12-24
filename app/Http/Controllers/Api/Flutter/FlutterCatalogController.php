@@ -494,6 +494,29 @@ class FlutterCatalogController extends Controller
                     if (!is_array($v)) {
                         continue;
                     }
+                    $vImages = isset($v['images']) && is_array($v['images']) ? $v['images'] : [];
+                    if (!empty($v['images_base64']) && is_array($v['images_base64'])) {
+                        if (!is_dir(public_path('uploads/products'))) {
+                            mkdir(public_path('uploads/products'), 0755, true);
+                        }
+                        foreach ($v['images_base64'] as $b64) {
+                            if (!is_string($b64) || str_starts_with($b64, 'http://') || str_starts_with($b64, 'https://')) {
+                                continue;
+                            }
+                            $ext = 'jpg';
+                            if (preg_match('/^data:image\/(\w+);base64,/', $b64, $matches)) {
+                                $ext = strtolower($matches[1]) === 'jpeg' ? 'jpg' : strtolower($matches[1]);
+                                $b64 = substr($b64, strpos($b64, ',') + 1);
+                            }
+                            $decoded = base64_decode($b64, true);
+                            if ($decoded !== false) {
+                                $vFilename = time() . '_' . uniqid() . '.' . $ext;
+                                file_put_contents(public_path('uploads/products/' . $vFilename), $decoded);
+                                $vImages[] = $vFilename;
+                            }
+                        }
+                    }
+
                     $normalizedVariants[] = [
                         'row_id'          => $v['row_id'] ?? ('row_' . uniqid()),
                         'name'            => $v['name'] ?? $itemName,
@@ -502,8 +525,11 @@ class FlutterCatalogController extends Controller
                         'barcode'         => $v['barcode'] ?? null,
                         'stock'           => (int) ($v['stock'] ?? 0),
                         'sale_price'      => isset($v['sale_price']) ? (float) $v['sale_price'] : (isset($v['regular_price']) ? (float) $v['regular_price'] : 0),
-                        'purchase_price'  => isset($v['purchase_price']) ? (float) $v['purchase_price'] : 0,
-                        'images'          => isset($v['images']) && is_array($v['images']) ? $v['images'] : [],
+                        'wholesale_price' => (float) ($v['wholesale_price'] ?? 0),
+                        'purchase_price'  => (float) ($v['purchase_price'] ?? ($v['cost_price'] ?? 0)),
+                        'alert_qty'       => (int) ($v['alert_qty'] ?? ($v['alert_quantity'] ?? 0)),
+                        'pcs_per_carton'  => (int) ($v['pcs_per_carton'] ?? ($v['pieces_per_box'] ?? 1)),
+                        'images'          => $vImages,
                         'is_base_variant' => !empty($v['is_base_variant']) || !empty($v['is_base']),
                     ];
                 }
