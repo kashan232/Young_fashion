@@ -504,7 +504,7 @@
 
             /* Hide desktop table + show mobile cards */
             #variantsContainer { display: none !important; }
-            #mobileVariantsContainer { display: block; }
+            #mobileVariantsContainer { display: block !important; }
             .mobile-action-bar { display: flex; }
             /* Hide desktop action buttons row */
             .desktop-action-bar { display: none !important; }
