@@ -1917,7 +1917,7 @@
                         <input type="number" class="mob-input mob-sync ${!isBase && isWeightMode ? 'auto-field mob-stock-auto' : ''}" data-field="variant_stock[]" value="${stockVal}" placeholder="${!isBase && isWeightMode ? 'Auto' : '0'}" ${!isBase && isWeightMode ? 'readonly' : ''} step="any">
                     </div>
 
-                    ${unitDropdown && unitDropdown.value === 'by_cartons' ? `
+                    ${document.getElementById('unit-dropdown') && document.getElementById('unit-dropdown').value === 'by_cartons' ? `
                     <div class="mob-field-group">
                         <div class="mob-label" style="color:#0284c7;font-weight:700;">📦 Pieces Per Carton</div>
                         <input type="number" class="mob-input conv-field mob-sync mob-conv-inp" data-field="variant_conv_factor[]" value="${convVal || '0'}" placeholder="0" autocomplete="off" style="border:1.5px solid #0284c7;">
