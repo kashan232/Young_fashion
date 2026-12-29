@@ -1271,14 +1271,9 @@
                     </td>
                     <td class="p-1">
                         <select class="form-select form-select-sm fw-bold text-primary px-1" name="variant_unit[]" style="font-size:11px;">
-                            <option value="Carton" ${isCartonMode||baseUnitName.includes('Carton')?'selected':''}>Carton</option>
-                            <option value="Pcs" ${(!isCartonMode && (baseUnitName.includes('Pcs')||baseUnitName.includes('Pieces')))?'selected':''}>Pcs</option>
-                            <option value="Kg" ${baseUnitName.includes('Kg')?'selected':''}>Kg</option>
-                            <option value="Gm" ${baseUnitName.includes('Gm')?'selected':''}>Gm</option>
-                            <option value="Ft" ${baseUnitName.includes('Ft')?'selected':''}>Ft</option>
-                            <option value="Meter" ${baseUnitName.includes('Meter')?'selected':''}>Mtr</option>
-                            <option value="Box">Box</option>
-                            <option value="Dozen">Dzn</option>
+                            @foreach($units as $u)
+                                <option value="{{ $u->name }}" ${baseUnitName.toLowerCase() === @json(strtolower($u->name)) ? 'selected' : ''}>{{ $u->name }}</option>
+                            @endforeach
                         </select>
                     </td>
                     <td class="p-1">
@@ -1479,14 +1474,9 @@
                     </td>
                     <td class="p-1">
                         <select class="form-select form-select-sm px-1 fw-bold text-dark" name="variant_unit[]" style="font-size:11px;">
-                            <option value="Carton" ${isCartonMode ? 'selected' : ''}>Carton</option>
-                            <option value="Pcs" ${!isCartonMode ? 'selected' : ''}>Pcs</option>
-                            <option value="Kg">Kg</option>
-                            <option value="Gm">Gm</option>
-                            <option value="Ft">Ft</option>
-                            <option value="Meter">Mtr</option>
-                            <option value="Box">Box</option>
-                            <option value="Dozen">Dzn</option>
+                            @foreach($units as $u)
+                                <option value="{{ $u->name }}" ${(isCartonMode && @json(strtolower($u->name)).includes('carton')) ? 'selected' : ''}>{{ $u->name }}</option>
+                            @endforeach
                         </select>
                     </td>
                     <td class="p-1">
@@ -1898,14 +1888,9 @@
                     <div class="mob-field-group">
                         <div class="mob-label">Unit</div>
                         <select class="mob-select mob-sync" data-field="variant_unit[]">
-                            <option value="Carton" ${unitVal==='Carton'?'selected':''}>Carton</option>
-                            <option value="Pcs" ${unitVal==='Pcs'?'selected':''}>Pcs</option>
-                            <option value="Kg" ${unitVal==='Kg'?'selected':''}>Kg</option>
-                            <option value="Gm" ${unitVal==='Gm'?'selected':''}>Gm</option>
-                            <option value="Ft" ${unitVal==='Ft'?'selected':''}>Ft</option>
-                            <option value="Meter" ${unitVal==='Meter'?'selected':''}>Mtr</option>
-                            <option value="Box" ${unitVal==='Box'?'selected':''}>Box</option>
-                            <option value="Dozen" ${unitVal==='Dozen'?'selected':''}>Dzn</option>
+                            @foreach($units as $u)
+                                <option value="{{ $u->name }}" ${unitVal.toLowerCase() === @json(strtolower($u->name)) ? 'selected' : ''}>{{ $u->name }}</option>
+                            @endforeach
                         </select>
                     </div>
 
